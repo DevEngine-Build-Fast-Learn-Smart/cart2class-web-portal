@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { BrandLogo, BrandName, BrandOrganization } from "@/components/shared/brand-logo";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -131,7 +131,7 @@ const roleThemes: Record<Role, RoleTheme> = {
 };
 
 const allRoles: { role: Role; label: string; url: string }[] = [
-  { role: "admin", label: "Super Admin", url: "/super-admin" },
+  { role: "admin", label: "Admin", url: "/admin" },
   { role: "teacher", label: "Teacher", url: "/teacher" },
   { role: "parent", label: "Parent", url: "/parent" },
   { role: "store", label: "Store", url: "/store" }
@@ -159,20 +159,13 @@ export function RoleLoginView({ role }: { role: Role }) {
         {/* Top Header: Logo + Brand + Home link */}
         <div className="relative flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-white p-1.5 shadow-xl shadow-black/20">
-              <Image
-                src="/cart2class-logo.png"
-                width={64}
-                height={64}
-                alt="Cart2Class logo"
-                className="h-full w-full object-contain"
-                priority
-              />
+            <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-xl shadow-black/20">
+              <BrandLogo width={64} height={64} priority />
             </div>
             <div>
-              <p className="text-3xl font-extrabold tracking-tight">Cart2Class</p>
+              <p className="text-3xl font-extrabold tracking-tight"><BrandName /></p>
               <p className={`mt-0.5 text-sm font-bold ${theme.tagColor}`}>
-                A.L.M.A. Learning Portal
+                <BrandOrganization /> Learning Portal
               </p>
             </div>
           </div>
@@ -189,15 +182,8 @@ export function RoleLoginView({ role }: { role: Role }) {
         {/* Center Advertising Content */}
         <div className="relative my-auto max-w-3xl py-12">
           {/* Big White Card with Cart2Class Mascot */}
-          <div className="mb-8 grid h-36 w-36 place-items-center rounded-[2rem] bg-white p-3 shadow-2xl shadow-black/25 xl:h-44 xl:w-44">
-            <Image
-              src="/cart2class-logo.png"
-              width={176}
-              height={176}
-              alt="Cart2Class"
-              className="h-full w-full object-contain"
-              priority
-            />
+          <div className="mb-8 grid h-36 w-36 place-items-center overflow-hidden rounded-[2rem] bg-white p-3 shadow-2xl shadow-black/25 xl:h-44 xl:w-44">
+            <BrandLogo width={176} height={176} priority />
           </div>
 
           {/* Role Eyebrow Tag */}
@@ -241,17 +227,11 @@ export function RoleLoginView({ role }: { role: Role }) {
           <div className="mb-8 lg:hidden">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="grid h-12 w-12 place-items-center rounded-xl bg-white p-1 shadow-panel">
-                  <Image
-                    src="/cart2class-logo.png"
-                    width={48}
-                    height={48}
-                    alt="Cart2Class logo"
-                    className="h-full w-full object-contain"
-                  />
+                <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-panel">
+                  <BrandLogo width={48} height={48} />
                 </div>
                 <div>
-                  <p className="text-2xl font-extrabold tracking-tight text-navy">Cart2Class</p>
+                  <p className="text-2xl font-extrabold tracking-tight text-navy"><BrandName /></p>
                   <p className="text-xs font-bold text-muted">{theme.badgeLabel}</p>
                 </div>
               </div>

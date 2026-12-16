@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { BrandLogo, BrandName } from "@/components/shared/brand-logo";
 import { ArrowLeft, LogOut, ShieldCheck } from "lucide-react";
 
 import { logout } from "./actions";
@@ -25,22 +25,15 @@ export function RoleAccountSwitchView({
       <section className="w-full max-w-xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_24px_70px_rgba(20,43,74,.12)]">
         <div className="bg-navy px-7 py-8 text-white sm:px-10">
           <div className="flex items-center gap-4">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white p-1.5 shadow-lg shadow-black/20">
-              <Image
-                src="/cart2class-logo.png"
-                width={56}
-                height={56}
-                alt="Cart2Class logo"
-                className="h-full w-full object-contain"
-                priority
-              />
+            <span className="grid h-14 w-14 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg shadow-black/20">
+              <BrandLogo width={56} height={56} priority />
             </span>
             <div>
               <p className="text-2xl font-extrabold tracking-tight">
                 Switch portal account
               </p>
               <p className="mt-1 text-sm font-medium text-slate-300">
-                Cart2Class keeps each role area separate.
+                <BrandName /> keeps each role area separate.
               </p>
             </div>
           </div>

@@ -350,7 +350,7 @@ export function MissionLibraryView({
       </section>
 
       {/* Mission Cards Grid */}
-      <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+      <section className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
         {filteredMissions.length > 0 ? (
           filteredMissions.map((m) => {
             const metrics = missionMetrics.get(m.id) || {
@@ -363,86 +363,76 @@ export function MissionLibraryView({
             const isPublished = m.status === "published";
             const isRejected = !isPublished && m.sharing_status === "rejected";
             const isSubmitted = !isPublished && (m.sharing_status === "submitted" || m.sharing_status === "under_review");
-            const storeName = m.store_id ? storeMap.get(m.store_id) : "Partner Store";
             const latestReview = reviews.find((r) => r.mission_id === m.id);
+            const assignedCount = (studentAssignments ?? []).filter((sa) => sa.mission_id === m.id).length;
 
             return (
               <article
                 key={m.id}
-                className="panel flex flex-col justify-between overflow-hidden border bg-white shadow-xs transition hover:shadow-md"
+                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition hover:border-slate-300 hover:shadow-sm"
               >
-                {/* Card Top: Badges & Status */}
-                <div className="p-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                {/* Card Body */}
+                <div className="p-5 space-y-4">
+                  {/* Top Row: Status + Stars */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black shadow-2xs ${
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           isPublished
-                            ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
+                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80"
                             : isRejected
-                            ? "bg-rose-50 text-rose-800 border border-rose-300"
+                            ? "bg-rose-50 text-rose-800 ring-1 ring-rose-200/80"
                             : isSubmitted
-                            ? "bg-amber-50 text-amber-900 border border-amber-300"
-                            : "bg-slate-100 text-slate-700 border border-slate-300"
+                            ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200/80"
+                            : "bg-slate-100 text-slate-700 ring-1 ring-slate-200/80"
                         }`}
                       >
                         <span
-                          className={`h-2 w-2 rounded-full ${
+                          className={`h-1.5 w-1.5 rounded-full ${
                             isPublished
-                              ? "bg-emerald-500 animate-pulse"
+                              ? "bg-emerald-500"
                               : isRejected
                               ? "bg-rose-500"
                               : isSubmitted
-                              ? "bg-amber-500 animate-pulse"
+                              ? "bg-amber-500"
                               : "bg-slate-400"
                           }`}
                         />
                         {isPublished
-                          ? "Active & Published"
+                          ? "Published"
                           : isRejected
                           ? "Revisions Needed"
                           : isSubmitted
-                          ? "In Admin Review"
-                          : "Draft Mode"}
+                          ? "In Review"
+                          : "Draft"}
                       </span>
-
-                      {isPublished ? (
-                        m.sharing_status === "featured" ? (
-                          <Badge tone="purple">Featured</Badge>
-                        ) : (
-                          <Badge tone="green">Approved</Badge>
-                        )
-                      ) : isRejected ? (
-                        <Badge tone="rose">Action Needed</Badge>
-                      ) : isSubmitted ? (
-                        <Badge tone="amber">Pending Approval</Badge>
-                      ) : (
-                        <Badge tone="slate">Draft</Badge>
+                      {m.sharing_status === "featured" && (
+                        <Badge tone="purple">Featured</Badge>
                       )}
                     </div>
 
-                    {/* Star Chip */}
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-xs font-black text-amber-900 shadow-2xs">
-                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500 shrink-0" />
-                      <span>{m.stars || 5} Stars</span>
-                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200/80 shrink-0">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                      {m.stars || 5} Stars
+                    </span>
                   </div>
 
+                  {/* Title & Description */}
                   <div>
-                    <h3 className="text-xl font-black text-navy">{m.title}</h3>
-                    <p className="mt-1.5 text-xs text-muted line-clamp-2 leading-relaxed">
+                    <h3 className="text-lg font-bold text-[#0F1F38] leading-snug">{m.title}</h3>
+                    <p className="mt-1.5 text-xs text-slate-500 line-clamp-2 leading-5">
                       {m.description || "A four-step grocery learning mission covering phonemic awareness, product barcode scanning, oral reading fluency, and math."}
                     </p>
                   </div>
 
                   {/* Rejection Feedback Note */}
                   {isRejected && (
-                    <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs space-y-1 shadow-2xs">
-                      <div className="flex items-center gap-1.5 font-bold text-rose-800">
+                    <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs space-y-1">
+                      <div className="flex items-center gap-1.5 font-semibold text-rose-800">
                         <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                        <span>Admin Review Feedback:</span>
+                        <span>Review Feedback</span>
                       </div>
-                      <p className="text-xs text-rose-900 italic font-medium leading-relaxed pl-4 border-l-2 border-rose-400">
+                      <p className="text-xs text-rose-900 leading-relaxed pl-3 border-l-2 border-rose-300">
                         {latestReview?.feedback ? `"${latestReview.feedback}"` : "Revisions requested by administrator before publishing."}
                       </p>
                     </div>
@@ -450,188 +440,175 @@ export function MissionLibraryView({
 
                   {/* Submitted Note */}
                   {isSubmitted && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-xs text-amber-800 flex items-center gap-2 font-semibold">
-                      <Clock className="h-3.5 w-3.5 text-amber-600 animate-pulse shrink-0" />
-                      <span>Submitted for admin review. Students cannot access until approved.</span>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-800 flex items-center gap-2 font-medium">
+                      <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                      <span>Submitted for admin review.</span>
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted font-bold pt-1">
-                    <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1">
-                      <Clock className="h-3.5 w-3.5 text-slate-500" />
+                  {/* Clean Metadata Row */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 pt-1">
+                    <span className="inline-flex items-center gap-1 font-medium">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" />
                       {m.estimated_minutes || 12} mins
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-blue-50 text-brand px-2 py-1">
-                      <Award className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-1 font-medium">
+                      <Award className="h-3.5 w-3.5 text-blue-600" />
                       Grades {m.grade_min === 0 ? "K" : m.grade_min}–{m.grade_max}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1">
-                      <BookOpen className="h-3.5 w-3.5 text-slate-500" />
-                      {m.passage || "Fluency Passage"}
+                    <span className="inline-flex items-center gap-1 font-medium">
+                      <Users className="h-3.5 w-3.5 text-violet-600" />
+                      {assignedCount > 0 ? `${assignedCount} assigned` : "All students"}
                     </span>
-                    <span className={`inline-flex items-center gap-1 rounded px-2 py-1 ${
-                      (studentAssignments ?? []).filter((sa) => sa.mission_id === m.id).length > 0
-                        ? "bg-purple-100 text-purple-900 border border-purple-200"
-                        : "bg-slate-100 text-slate-700"
-                    }`}>
-                      <Users className="h-3.5 w-3.5 text-purple-600" />
-                      {(studentAssignments ?? []).filter((sa) => sa.mission_id === m.id).length > 0
-                        ? `${(studentAssignments ?? []).filter((sa) => sa.mission_id === m.id).length} Students Assigned`
-                        : "All Students Access"}
-                    </span>
+                    {m.passage && (
+                      <span className="inline-flex items-center gap-1 text-slate-500 truncate max-w-[200px]">
+                        <BookOpen className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate">{m.passage}</span>
+                      </span>
+                    )}
                   </div>
 
-                  {/* Participation Stats Preview */}
-                  <div className="rounded-xl bg-slate-50 p-3 border border-line/60">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-ink flex items-center gap-1.5">
-                        <UsersRound className="h-3.5 w-3.5 text-brand" />
-                        {metrics.completedCount} student completion{metrics.completedCount === 1 ? "" : "s"}
-                      </span>
-                      <span className="font-extrabold text-emerald-700">
-                        {metrics.completionRate}% completion
-                      </span>
-                    </div>
+                  {/* Completion Summary */}
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-[#FAFBFD] px-3.5 py-2.5 text-xs">
+                    <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+                      <UsersRound className="h-3.5 w-3.5 text-blue-600" />
+                      {metrics.completedCount} completion{metrics.completedCount === 1 ? "" : "s"}
+                    </span>
+                    <span className="font-bold text-emerald-700">
+                      {metrics.completionRate}% rate
+                    </span>
                   </div>
                 </div>
 
-                {/* Card Bottom: Action Buttons */}
-                <div className="border-t bg-slate-50/60 p-4 space-y-2">
-                  <div className="grid grid-cols-2 gap-2">
-                    {/* Direct Student Preview */}
+                {/* Card Footer: Clean Structured Actions */}
+                <div className="border-t border-slate-100 bg-[#FAFBFD] px-5 py-3.5 space-y-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <Link href={`/${role}/missions?id=${m.id}&preview=true`} className="w-full">
                       <Button
                         variant="secondary"
-                        className="w-full text-xs font-bold h-9 bg-blue-50/80 hover:bg-blue-100 text-brand border border-blue-200 shadow-2xs"
+                        className="w-full h-8 px-2 text-xs font-semibold text-blue-700 bg-white border border-slate-200/90 hover:bg-blue-50 whitespace-nowrap"
                       >
-                        <Eye className="mr-1.5 h-3.5 w-3.5 text-brand" /> Student Preview
+                        <Eye className="mr-1 h-3.5 w-3.5 shrink-0" /> Preview
                       </Button>
                     </Link>
 
-                    {/* Edit in Builder */}
                     <Link href={`/${role}/missions?id=${m.id}`} className="w-full">
-                      <Button variant="secondary" className="w-full text-xs font-bold h-9">
-                        <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit / Builder
+                      <Button
+                        variant="secondary"
+                        className="w-full h-8 px-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 hover:bg-slate-100 whitespace-nowrap"
+                      >
+                        <Edit3 className="mr-1 h-3.5 w-3.5 shrink-0" /> Edit
                       </Button>
                     </Link>
-                  </div>
 
-                  {/* Student Access & Reschedule Buttons */}
-                  <div className="grid grid-cols-2 gap-2">
                     <Button
                       type="button"
                       variant="secondary"
                       onClick={() => setSelectedMissionForAccess(m)}
-                      className="w-full text-xs font-bold h-9 bg-purple-50/90 hover:bg-purple-100 text-purple-900 border border-purple-200 shadow-2xs"
+                      className="w-full h-8 px-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 hover:bg-slate-100 whitespace-nowrap"
                     >
-                      <Users className="mr-1.5 h-3.5 w-3.5 text-purple-700" />
-                      <span className="truncate">
-                        Student Access
-                        {(studentAssignments ?? []).filter((sa) => sa.mission_id === m.id).length > 0
-                          ? ` (${(studentAssignments ?? []).filter((sa) => sa.mission_id === m.id).length})`
-                          : ""}
-                      </span>
+                      <Users className="mr-1 h-3.5 w-3.5 text-violet-600 shrink-0" />
+                      Access{assignedCount > 0 ? ` (${assignedCount})` : ""}
                     </Button>
 
                     <Button
                       type="button"
                       variant="secondary"
                       onClick={() => setSelectedMissionForSchedule(m)}
-                      className="w-full text-xs font-bold h-9 bg-cyan-50/90 hover:bg-cyan-100 text-cyan-950 border border-cyan-200 shadow-2xs"
+                      className="w-full h-8 px-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 hover:bg-slate-100 whitespace-nowrap"
                     >
-                      <Calendar className="mr-1.5 h-3.5 w-3.5 text-cyan-700" />
-                      <span className="truncate">
-                        {m.opens_at && new Date(m.opens_at) > new Date()
-                          ? `Starts ${new Date(m.opens_at).toLocaleDateString([], { month: "short", day: "numeric" })}`
-                          : "Reschedule / Time"}
-                      </span>
+                      <Calendar className="mr-1 h-3.5 w-3.5 text-blue-600 shrink-0" />
+                      {m.opens_at && new Date(m.opens_at) > new Date()
+                        ? new Date(m.opens_at).toLocaleDateString([], { month: "short", day: "numeric" })
+                        : "Schedule"}
                     </Button>
                   </div>
 
-                  <div className={`grid gap-2 pt-1 ${role === "admin" ? "grid-cols-3" : "grid-cols-2"}`}>
-                    {/* Role-Specific Primary Workflow Action */}
-                    {role === "teacher" && !isPublished ? (
-                      isSubmitted ? (
-                        <div className="flex items-center justify-center rounded-lg border border-amber-300 bg-amber-100/70 px-2 py-1 text-[11px] font-bold text-amber-900">
-                          <Clock className="mr-1 h-3 w-3 text-amber-700 animate-pulse" /> In Admin Review
-                        </div>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMissionForResults(m)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-white hover:text-[#0F1F38] transition whitespace-nowrap"
+                    >
+                      <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                      Results ({metrics.participants.length})
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      {role === "teacher" && !isPublished ? (
+                        isSubmitted ? (
+                          <span className="inline-flex items-center rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200/80 whitespace-nowrap">
+                            In Review
+                          </span>
+                        ) : (
+                          <form
+                            action={async (fd) => {
+                              setIsSubmitting(m.id);
+                              const res = await submitMission(fd);
+                              setIsSubmitting(null);
+                              if (res?.error) {
+                                showToast(`Error: ${res.error}`);
+                              } else {
+                                showToast(`Mission "${m.title}" submitted for admin review!`);
+                              }
+                            }}
+                          >
+                            <input type="hidden" name="missionId" value={m.id} />
+                            <Button
+                              type="submit"
+                              disabled={isSubmitting === m.id}
+                              className="h-8 px-3 text-xs font-semibold bg-[#0F2440] text-white hover:bg-slate-800 whitespace-nowrap"
+                            >
+                              {isSubmitting === m.id ? (
+                                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Send className="mr-1.5 h-3.5 w-3.5" />
+                              )}
+                              {isRejected ? "Resubmit" : "Submit"}
+                            </Button>
+                          </form>
+                        )
                       ) : (
                         <form
                           action={async (fd) => {
-                            setIsSubmitting(m.id);
-                            const res = await submitMission(fd);
-                            setIsSubmitting(null);
+                            setIsToggling(m.id);
+                            const res = await toggleMissionStatus(fd);
+                            setIsToggling(null);
                             if (res?.error) {
-                              showToast(`Error: ${res.error}`);
+                              showToast(res.error);
                             } else {
-                              showToast(`Mission "${m.title}" submitted for admin review!`);
+                              showToast(`Mission "${m.title}" is now ${isPublished ? "Inactive (Draft)" : "Active (Published)"}!`);
                             }
                           }}
                         >
                           <input type="hidden" name="missionId" value={m.id} />
+                          <input type="hidden" name="currentStatus" value={m.status || "draft"} />
                           <Button
                             type="submit"
-                            disabled={isSubmitting === m.id}
-                            className="w-full text-xs font-bold h-9 bg-navy text-white hover:bg-navy-lighter"
+                            disabled={isToggling === m.id}
+                            className={`h-8 px-3 text-xs font-semibold whitespace-nowrap ${
+                              isPublished
+                                ? "bg-amber-50 text-amber-900 border border-amber-200/90 hover:bg-amber-100"
+                                : "bg-emerald-600 text-white hover:bg-emerald-700"
+                            }`}
                           >
-                            {isSubmitting === m.id ? (
-                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Send className="mr-1.5 h-3.5 w-3.5" />
-                            )}
-                            {isRejected ? "Resubmit" : "Submit Review"}
+                            <Power className="mr-1 h-3.5 w-3.5" />
+                            {isPublished ? "Deactivate" : role === "admin" ? "Publish" : "Activate"}
                           </Button>
                         </form>
-                      )
-                    ) : (
-                      /* Toggle Active / Inactive */
-                      <form
-                        action={async (fd) => {
-                          setIsToggling(m.id);
-                          const res = await toggleMissionStatus(fd);
-                          setIsToggling(null);
-                          if (res?.error) {
-                            showToast(res.error);
-                          } else {
-                            showToast(`Mission "${m.title}" is now ${isPublished ? "Inactive (Draft)" : "Active (Published)"}!`);
-                          }
-                        }}
-                      >
-                        <input type="hidden" name="missionId" value={m.id} />
-                        <input type="hidden" name="currentStatus" value={m.status || "draft"} />
-                        <Button
-                          type="submit"
-                          disabled={isToggling === m.id}
-                          className={`w-full text-xs font-bold h-9 ${
-                            isPublished
-                              ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
-                              : "bg-emerald-600 text-white hover:bg-emerald-700"
-                          }`}
-                        >
-                          <Power className="mr-1.5 h-3.5 w-3.5" />
-                          {isPublished ? "Make Inactive" : role === "admin" ? "Approve & Activate" : "Make Active"}
-                        </Button>
-                      </form>
-                    )}
+                      )}
 
-                    {/* View Results Modal */}
-                    <Button
-                      variant="secondary"
-                      onClick={() => setSelectedMissionForResults(m)}
-                      className="text-xs font-bold h-9 bg-white hover:bg-blue-50 hover:text-brand"
-                    >
-                      <Trophy className="mr-1.5 h-3.5 w-3.5 text-amber-600" /> Results ({metrics.participants.length})
-                    </Button>
-                    {role === "admin" && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => setMissionPendingDeletion(m)}
-                        className="h-9 border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100"
-                      >
-                        <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
-                      </Button>
-                    )}
+                      {role === "admin" && (
+                        <button
+                          type="button"
+                          onClick={() => setMissionPendingDeletion(m)}
+                          className="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition"
+                          title="Delete mission"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </article>

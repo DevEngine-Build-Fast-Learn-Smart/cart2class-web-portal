@@ -13,7 +13,9 @@ export default {
         line: "#E2E8F0",
         canvas: "#F8FAFC"
       },
-      fontFamily: { sans: ["Raleway", "ui-sans-serif", "system-ui", "sans-serif"] },
+      fontFamily: {
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"]
+      },
       boxShadow: { panel: "0 12px 32px rgba(20,43,74,.08)" }
     }
   },

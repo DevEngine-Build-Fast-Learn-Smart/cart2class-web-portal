@@ -1,11 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 import { roles, type Role } from "@/types/domain";
-import { requireRole } from "@/lib/permissions/access";
+import { getAuthenticatedContext } from "@/lib/permissions/access";
 import { roleLoginUrls } from "@/lib/constants/roles";
-import { createClient } from "@/lib/supabase/server";
 import { RoleLoginView } from "@/features/authentication/role-login-view";
 import { RoleAccountSwitchView } from "@/features/authentication/role-account-switch-view";
-import { PortalShell } from "@/components/layout/portal-shell";
 import { DashboardView } from "@/features/dashboard/dashboard-view";
 import { getDashboardData } from "@/features/dashboard/service";
 import { SectionView } from "@/features/dashboard/section-view";
@@ -42,49 +40,9 @@ export default async function PortalPage({
   if (!roles.includes(inputRole as Role)) notFound();
   const role = inputRole as Role;
 
-  const client = await createClient();
-  if (client) {
-    const {
-      data: { user },
-    } = await client.auth.getUser();
+  const ctx = await getAuthenticatedContext();
 
-    if (!user) {
-      if (role === "admin") {
-        redirect("/super-admin");
-      }
-      if (slug.length === 0) {
-        return <RoleLoginView role={role} />;
-      }
-      redirect(`/${role}` as never);
-    }
-    const { data: memberships } = await client
-      .from("role_memberships")
-      .select("role")
-      .eq("user_id", user.id)
-      .eq("is_active", true);
-    const currentRoles = (memberships ?? []).map(
-      (membership) => membership.role as Role,
-    );
-    if (!currentRoles.includes(role)) {
-      // Each role root doubles as that role's dedicated sign-in URL. Keep a
-      // current, different account out of the requested role instead of
-      // silently redirecting it back to its own dashboard.
-      if (slug.length === 0) {
-        return (
-          <RoleAccountSwitchView
-            targetRole={role}
-            currentRoles={currentRoles}
-            email={user.email}
-          />
-        );
-      }
-      redirect(`${roleLoginUrls[role]}?switch-account=1` as never);
-    }
-  }
-
-  const access = await requireRole(role);
-
-  if (access.unavailable || !access.profile || !access.supabase) {
+  if (ctx.unavailable || !ctx.supabase) {
     return (
       <main className="grid min-h-screen place-items-center p-5">
         <section className="panel max-w-lg p-7">
@@ -100,6 +58,37 @@ export default async function PortalPage({
       </main>
     );
   }
+
+  if (!ctx.user) {
+    if (slug.length === 0) {
+      return <RoleLoginView role={role} />;
+    }
+    redirect(`/${role}` as never);
+  }
+
+  const currentRoles = ctx.memberships.map((m) => m.role as Role);
+  if (!currentRoles.includes(role)) {
+    if (slug.length === 0) {
+      return (
+        <RoleAccountSwitchView
+          targetRole={role}
+          currentRoles={currentRoles}
+          email={ctx.user.email}
+        />
+      );
+    }
+    redirect(`${roleLoginUrls[role]}?switch-account=1` as never);
+  }
+
+  if (!ctx.profile || ctx.profile.account_status !== "active") {
+    redirect("/unauthorized?reason=disabled");
+  }
+
+  const access = {
+    profile: ctx.profile,
+    memberships: ctx.memberships,
+    supabase: ctx.supabase,
+  };
 
   const supabase = access.supabase;
   const currentSlug = slug[0];
@@ -1261,9 +1250,5 @@ export default async function PortalPage({
     content = <SectionView role={role} slug={currentSlug} />;
   }
 
-  return (
-    <PortalShell role={role} profile={access.profile}>
-      {content}
-    </PortalShell>
-  );
+  return <>{content}</>;
 }

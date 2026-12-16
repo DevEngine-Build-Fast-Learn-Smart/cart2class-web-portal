@@ -1,112 +1,190 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  DEFAULT_PORTAL_SETTINGS,
+  mergePortalSettings,
+  withCacheBust,
+  type PortalSettings,
+} from "./portal-settings-shared";
 
-export interface PortalSettings {
-  // Dynamic Branding
-  logoUrl: string; // custom logo (data URL or external URL) or "" for default
-  logoSource: "default" | "file" | "url";
-  platformName: string;
-  tagline: string;
-  organizationName: string;
-  primaryColor: string;
+export type { PortalSettings };
+export { DEFAULT_PORTAL_SETTINGS, withCacheBust };
 
-  // PDF Export Settings
-  pdfPaperFormat: "a4" | "letter";
-  pdfHeaderTitle: string;
-  pdfHeaderSubtitle: string;
-  pdfShowCutGuides: boolean;
-  pdfEmbedLogo: boolean;
-  pdfTokenDisplay: "short" | "full" | "masked";
-  pdfComplianceNotice: string;
-
-  // Academic & Program Governance
-  schoolYear: string;
-  maxStudentsPerClass: number;
-  qrCodeExpiryPolicy: "never" | "30_days" | "90_days" | "school_year";
-  allowParentSelfLink: boolean;
-  requireTeacherVerification: boolean;
-
-  // Store Rules
-  storeCheckinFrequency: "weekly" | "monthly" | "manual";
-  maxStarsPerVisit: number;
-}
-
-export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
-  logoUrl: "",
-  logoSource: "default",
-  platformName: "Cart2Class",
-  tagline: "Everyday learning, thoughtfully connected",
-  organizationName: "A.L.M.A. Demo Organization",
-  primaryColor: "#142B4A",
-
-  pdfPaperFormat: "a4",
-  pdfHeaderTitle: "CART2CLASS LEARNING NETWORK",
-  pdfHeaderSubtitle: "A.L.M.A. Verified Official Educational Credential",
-  pdfShowCutGuides: true,
-  pdfEmbedLogo: true,
-  pdfTokenDisplay: "short",
-  pdfComplianceNotice: "CART2CLASS PLATFORM · COPPA & FERPA COMPLIANT · AUTHORIZED SCHOOL BADGES",
-
-  schoolYear: "2026–2027",
-  maxStudentsPerClass: 30,
-  qrCodeExpiryPolicy: "school_year",
-  allowParentSelfLink: true,
-  requireTeacherVerification: false,
-
-  storeCheckinFrequency: "monthly",
-  maxStarsPerVisit: 5
-};
-
-const STORAGE_KEY = "cart2class_portal_settings_v1";
+const STORAGE_KEY = "cart2class_portal_settings_v2";
 const SETTINGS_EVENT = "cart2class:settings-updated";
 
+let memorySettings: PortalSettings | null = null;
+
+/**
+ * Instantly swaps the browser tab favicon & document title without removing
+ * React/Next.js-managed <head> nodes (which would break React reconciliation).
+ */
+export function applyBrowserBranding(settings: PortalSettings) {
+  if (typeof document === "undefined") return;
+
+  const faviconHref = settings.faviconUrl
+    ? withCacheBust(settings.faviconUrl, settings.brandingVersion)
+    : `/favicon.png?v=${settings.brandingVersion || 1}`;
+
+  // Update existing <link> hrefs in place so React's head reconciliation stays intact
+  const existing = document.querySelectorAll<HTMLLinkElement>(
+    'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
+  );
+
+  if (existing.length > 0) {
+    existing.forEach((link) => {
+      if (link.href !== faviconHref) {
+        link.href = faviconHref;
+      }
+    });
+  } else {
+    const link = document.createElement("link");
+    link.rel = "icon";
+    link.href = faviconHref;
+    link.setAttribute("data-portal-favicon", "true");
+    document.head.appendChild(link);
+  }
+
+  // Update tab title if it matches our portal pattern
+  const brand = settings.platformName?.trim() || "Cart2Class";
+  const org = settings.organizationName?.trim() || "A.L.M.A.";
+  if (document.title) {
+    if (document.title.includes("|")) {
+      const prefix = document.title.split("|")[0].trim();
+      document.title = `${prefix} | ${brand} · ${org}`;
+    } else {
+      document.title = `${brand} Portal · ${org}`;
+    }
+  }
+}
+
+export function hydratePortalSettings(
+  serverSettings: PortalSettings,
+  emit = false
+) {
+  const merged = mergePortalSettings(serverSettings);
+  memorySettings = merged;
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    } catch {
+      // ignore storage quota errors
+    }
+    if (emit) {
+      window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: merged }));
+    }
+  }
+  return merged;
+}
+
 export function getPortalSettings(): PortalSettings {
+  if (memorySettings) return memorySettings;
   if (typeof window === "undefined") {
     return DEFAULT_PORTAL_SETTINGS;
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PORTAL_SETTINGS;
-    const parsed = JSON.parse(raw);
-    return { ...DEFAULT_PORTAL_SETTINGS, ...parsed };
+    return mergePortalSettings(JSON.parse(raw));
   } catch {
     return DEFAULT_PORTAL_SETTINGS;
   }
 }
 
-export function savePortalSettings(settings: Partial<PortalSettings>): PortalSettings {
-  if (typeof window === "undefined") {
-    return { ...DEFAULT_PORTAL_SETTINGS, ...settings };
+function broadcast(updated: PortalSettings): PortalSettings {
+  const merged = mergePortalSettings(updated);
+  memorySettings = merged;
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    } catch {
+      // ignore
+    }
+    applyBrowserBranding(merged);
+    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: merged }));
   }
-  try {
-    const current = getPortalSettings();
-    const updated = { ...current, ...settings };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: updated }));
-    return updated;
-  } catch (err) {
-    console.error("Failed to save portal settings:", err);
-    return getPortalSettings();
-  }
+  return merged;
 }
 
-export function resetPortalSettings(): PortalSettings {
-  if (typeof window === "undefined") return DEFAULT_PORTAL_SETTINGS;
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: DEFAULT_PORTAL_SETTINGS }));
-    return DEFAULT_PORTAL_SETTINGS;
-  } catch {
-    return DEFAULT_PORTAL_SETTINGS;
+export async function savePortalSettings(
+  partial: Partial<PortalSettings>
+): Promise<PortalSettings> {
+  const res = await fetch("/api/portal-settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({ settings: partial }),
+  });
+
+  const data = (await res.json()) as { settings?: PortalSettings; error?: string };
+  if (!res.ok || !data.settings) {
+    throw new Error(data.error || "Failed to save portal settings.");
   }
+
+  return broadcast(data.settings);
+}
+
+export async function uploadPortalAsset(
+  assetType: "logo" | "favicon",
+  file: File
+): Promise<PortalSettings> {
+  const form = new FormData();
+  form.append("assetType", assetType);
+  form.append("file", file);
+
+  const res = await fetch("/api/portal-settings", {
+    method: "POST",
+    cache: "no-store",
+    body: form,
+  });
+
+  const data = (await res.json()) as { settings?: PortalSettings; error?: string };
+  if (!res.ok || !data.settings) {
+    throw new Error(data.error || `Failed to upload ${assetType}.`);
+  }
+
+  return broadcast(data.settings);
+}
+
+export async function removePortalAsset(
+  assetType: "logo" | "favicon"
+): Promise<PortalSettings> {
+  const res = await fetch("/api/portal-settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({ removeAsset: assetType }),
+  });
+
+  const data = (await res.json()) as { settings?: PortalSettings; error?: string };
+  if (!res.ok || !data.settings) {
+    throw new Error(data.error || `Failed to remove ${assetType}.`);
+  }
+
+  return broadcast(data.settings);
+}
+
+export async function resetPortalSettings(): Promise<PortalSettings> {
+  const res = await fetch("/api/portal-settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({ reset: true }),
+  });
+
+  const data = (await res.json()) as { settings?: PortalSettings; error?: string };
+  if (!res.ok || !data.settings) {
+    throw new Error(data.error || "Failed to reset portal settings.");
+  }
+
+  return broadcast(data.settings);
 }
 
 export function usePortalSettings() {
   const [settings, setSettings] = useState<PortalSettings>(getPortalSettings);
 
   useEffect(() => {
-    // Initial sync
     setSettings(getPortalSettings());
 
     const handler = (event: Event) => {
@@ -130,7 +208,8 @@ export function usePortalSettings() {
   return {
     settings,
     saveSettings: savePortalSettings,
-    resetSettings: resetPortalSettings
+    uploadAsset: uploadPortalAsset,
+    removeAsset: removePortalAsset,
+    resetSettings: resetPortalSettings,
   };
 }
-

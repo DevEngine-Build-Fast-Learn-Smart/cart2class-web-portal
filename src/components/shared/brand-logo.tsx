@@ -1,14 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { usePortalSettings } from "@/lib/portal-settings";
+import { usePortalSettings, withCacheBust } from "@/lib/portal-settings";
 
 export function BrandLogo({
   width = 48,
   height = 48,
   className = "h-full w-full object-contain",
-  alt = "Cart2Class logo",
-  priority = false
+  alt,
+  priority = false,
 }: {
   width?: number;
   height?: number;
@@ -17,15 +17,18 @@ export function BrandLogo({
   priority?: boolean;
 }) {
   const { settings } = usePortalSettings();
+  const resolvedAlt = alt || `${settings.platformName || "Cart2Class"} logo`;
 
   if (settings.logoUrl) {
+    const src = withCacheBust(settings.logoUrl, settings.brandingVersion);
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={settings.logoUrl}
+        key={src}
+        src={src}
         width={width}
         height={height}
-        alt={alt}
+        alt={resolvedAlt}
         className={className}
       />
     );
@@ -36,7 +39,7 @@ export function BrandLogo({
       src="/cart2class-logo.png"
       width={width}
       height={height}
-      alt={alt}
+      alt={resolvedAlt}
       className={className}
       priority={priority}
     />
@@ -45,6 +48,15 @@ export function BrandLogo({
 
 export function BrandName() {
   const { settings } = usePortalSettings();
-  return <span>{settings.platformName || "Cart2Class"}</span>;
+  return <>{settings.platformName || "Cart2Class"}</>;
 }
 
+export function BrandTagline() {
+  const { settings } = usePortalSettings();
+  return <>{settings.tagline || "Everyday learning, thoughtfully connected"}</>;
+}
+
+export function BrandOrganization() {
+  const { settings } = usePortalSettings();
+  return <>{settings.organizationName || "A.L.M.A."}</>;
+}

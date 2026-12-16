@@ -319,7 +319,7 @@ export function AdminManagementView({
           <form
             action={async (fd) => {
               const res = await createPortalUser(fd);
-              if (res?.error) showToast(res.error, "error", "Account Creation Failed");
+              if (res && "error" in res && res.error) showToast(res.error, "error", "Account Creation Failed");
               else {
                 setShowCreateUser(false);
                 showToast("User account created successfully! Credentials ready for sign-in.", "success", "Account Created");
@@ -433,7 +433,7 @@ export function AdminManagementView({
           <form
             action={async (fd) => {
               const res = await createAdminStudent(fd);
-              if (res?.error) showToast(res.error, "error", "Enrollment Failed");
+              if (res && "error" in res && res.error) showToast(res.error, "error", "Enrollment Failed");
               else {
                 setShowCreateStudent(false);
                 showToast("Learner enrolled successfully with QR Card and Parent Invite Code!", "success", "Student Enrolled");
@@ -1710,37 +1710,45 @@ export function AdminManagementView({
 
         {/* Summary Metric Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="panel p-6 bg-white border shadow-xs">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-muted">Partner Stores</span>
-              <Building2 className="h-5 w-5 text-brand" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Partner Stores</span>
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-700">
+                <Building2 className="h-4 w-4" />
+              </span>
             </div>
-            <p className="mt-3 text-3xl font-black text-navy">{totalStores}</p>
-            <p className="mt-1 text-xs font-bold text-muted">Participating grocery locations</p>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#0F1F38]">{totalStores}</p>
+            <p className="mt-1 text-xs font-medium text-slate-500">Participating grocery locations</p>
           </div>
-          <div className="panel p-6 bg-white border shadow-xs">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-muted">Active Check-In Signs</span>
-              <QrCode className="h-5 w-5 text-teal-600" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Check-In Signs</span>
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+                <QrCode className="h-4 w-4" />
+              </span>
             </div>
-            <p className="mt-3 text-3xl font-black text-navy">{activeStores}</p>
-            <p className="mt-1 text-xs font-bold text-muted">Entrance QR codes active</p>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#0F1F38]">{activeStores}</p>
+            <p className="mt-1 text-xs font-medium text-slate-500">Entrance QR codes active</p>
           </div>
-          <div className="panel p-6 bg-white border shadow-xs">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-muted">In-Store Stars</span>
-              <Trophy className="h-5 w-5 text-amber-500" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">In-Store Stars</span>
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600">
+                <Trophy className="h-4 w-4" />
+              </span>
             </div>
-            <p className="mt-3 text-3xl font-black text-navy">{totalVisits} ★</p>
-            <p className="mt-1 text-xs font-bold text-muted">Scans accumulated in store</p>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#0F1F38]">{totalVisits} ★</p>
+            <p className="mt-1 text-xs font-medium text-slate-500">Scans accumulated in store</p>
           </div>
-          <div className="panel p-6 bg-white border shadow-xs">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-muted">Reward Commitments</span>
-              <CheckCircle2 className="h-5 w-5 text-teal-600" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Reward Commitments</span>
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-50 text-violet-700">
+                <CheckCircle2 className="h-4 w-4" />
+              </span>
             </div>
-            <p className="mt-3 text-3xl font-black text-navy">{activeRewards}</p>
-            <p className="mt-1 text-xs font-bold text-muted">Class goals sponsored</p>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#0F1F38]">{activeRewards}</p>
+            <p className="mt-1 text-xs font-medium text-slate-500">Class goals sponsored</p>
           </div>
         </div>
 
@@ -1749,7 +1757,7 @@ export function AdminManagementView({
           <form
             action={async (fd) => {
               const res = await createStore(fd);
-              if (res?.error) showToast(res.error, "error", "Store Creation Failed");
+              if (res && "error" in res && res.error) showToast(res.error, "error", "Store Creation Failed");
               else {
                 setShowCreateStore(false);
                 showToast("Partner grocery store added successfully!", "success", "Store Added");
@@ -1807,64 +1815,68 @@ export function AdminManagementView({
         )}
 
         {/* Stores Table */}
-        <div className="panel overflow-hidden border shadow-xs bg-white">
-          <div className="p-4 border-b bg-slate-50 flex items-center justify-between">
+        <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
+          <div className="px-5 py-4 border-b border-slate-200/80 bg-[#FAFBFD] flex items-center justify-between gap-4">
             <div>
-              <h3 className="font-black text-navy text-base">Participating Store Locations ({stores.length})</h3>
-              <p className="text-xs text-muted">Stores equipped with scannable Cart2Class entrance check-in signs</p>
+              <h3 className="font-bold text-[#0F1F38] text-[15px]">Participating Store Locations ({stores.length})</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Stores equipped with scannable Cart2Class entrance check-in signs</p>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-[14px]">
-              <thead className="border-b bg-slate-50 text-[12px] font-black uppercase text-slate-500">
+            <table className="w-full text-left text-[13.5px]">
+              <thead className="border-b border-slate-200/80 bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-5 py-3.5">Store Name</th>
-                  <th className="px-5 py-3.5">Partner Schools</th>
-                  <th className="px-5 py-3.5">Representative / Hours</th>
-                  <th className="px-5 py-3.5">Address & Contact</th>
-                  <th className="px-5 py-3.5">Entrance Sign QR</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3 whitespace-nowrap">Store</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Partner Schools</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Representative</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Address &amp; Contact</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Entrance QR</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                  <th className="px-5 py-3 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-slate-100">
                 {stores.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5">
+                  <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       <div className="flex items-center gap-3">
                         <EntityAvatar src={s.logo_url} alt={s.name} kind="store" size="md" shape="square" />
-                        <div>
-                          <span className="font-bold text-ink block text-[15px]">{s.name}</span>
-                          <span className="text-xs text-muted font-mono">ID: {s.id.slice(0, 8)}...</span>
+                        <div className="min-w-0">
+                          <span className="font-semibold text-[#0F1F38] block text-sm leading-snug">{s.name}</span>
+                          <span className="text-[11px] text-slate-400 font-mono">{s.id.slice(0, 8)}</span>
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-xs text-muted">
+                    <td className="px-4 py-3.5 text-xs">
                       {(s.partner_school_names ?? []).length ? (
-                        <div className="flex max-w-52 flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1 whitespace-nowrap">
                           {s.partner_school_names.map((schoolName: string) => (
                             <Badge key={schoolName} tone="blue">{schoolName}</Badge>
                           ))}
                         </div>
                       ) : (
-                        <span className="font-bold text-amber-700">Needs school link</span>
+                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200/80 whitespace-nowrap">
+                          Needs school link
+                        </span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5">
-                      <span className="font-bold text-ink block">{s.representative_name || "Manager"}</span>
-                      <span className="text-xs text-muted flex items-center gap-1 mt-0.5">
-                        <Clock className="h-3.5 w-3.5" /> {s.business_hours || "Standard Hours"}
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      <span className="font-semibold text-[#0F1F38] block max-w-[160px] truncate">{s.representative_name || "Manager"}</span>
+                      <span className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                        <Clock className="h-3 w-3 shrink-0 text-slate-400" /> {s.business_hours || "Standard Hours"}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-xs text-muted">
-                      <span className="flex items-center gap-1 font-medium text-slate-700">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" /> {s.address || "—"}
+                    <td className="px-4 py-3.5 text-xs text-slate-500">
+                      <span className="flex items-center gap-1.5 font-medium text-slate-700 max-w-[220px] truncate">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span className="truncate">{s.address || "—"}</span>
                       </span>
-                      <span className="flex items-center gap-1 mt-0.5">
-                        <Mail className="h-3.5 w-3.5 shrink-0" /> {s.contact_email || "—"}
+                      <span className="flex items-center gap-1.5 mt-0.5 max-w-[220px] truncate">
+                        <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span className="truncate">{s.contact_email || "—"}</span>
                       </span>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 py-3.5 whitespace-nowrap">
                       <QrExportButton
                         compact
                         type="store"
@@ -1875,42 +1887,44 @@ export function AdminManagementView({
                         }}
                       />
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 py-3.5 whitespace-nowrap">
                       <Badge tone={s.is_active ? "green" : "slate"}>
                         {s.is_active ? "Active" : "Inactive"}
                       </Badge>
                     </td>
-                    <td className="px-5 py-3.5 text-right space-x-1">
-                      <Button variant="secondary" onClick={() => setEditingStore(s)} className="h-8 px-2.5 text-xs font-bold">
-                        <Edit2 className="h-3.5 w-3.5 mr-1" /> Edit
-                      </Button>
-                      <form action={async (fd) => { await rotateStoreCheckinCode(fd); }} className="inline-block">
-                        <input type="hidden" name="storeId" value={s.id} />
-                        <Button variant="secondary" type="submit" className="h-8 px-2.5 text-xs font-bold">
-                          Rotate QR
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button variant="secondary" onClick={() => setEditingStore(s)} className="h-8 px-2.5 text-xs font-semibold border border-slate-200/90 whitespace-nowrap">
+                          <Edit2 className="h-3.5 w-3.5 mr-1 text-slate-500" /> Edit
                         </Button>
-                      </form>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDeleteConfirmation({
-                            isOpen: true,
-                            title: "Deactivate Partner Store",
-                            targetLabel: s.name,
-                            message: `Are you sure you want to deactivate ${s.name}? Its entrance check-in sign will be revoked immediately.`,
-                            onConfirm: async () => {
-                              const fd = new FormData();
-                              fd.append("storeId", s.id);
-                              await deleteStore(fd);
-                              showToast(`Deactivated store ${s.name}`, "success", "Store Deactivated");
-                            }
-                          });
-                        }}
-                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-100 hover:text-rose-700 transition"
-                        title="Deactivate Store"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                        <form action={async (fd) => { await rotateStoreCheckinCode(fd); }} className="inline-flex">
+                          <input type="hidden" name="storeId" value={s.id} />
+                          <Button variant="secondary" type="submit" className="h-8 px-2.5 text-xs font-semibold border border-slate-200/90 whitespace-nowrap">
+                            Rotate QR
+                          </Button>
+                        </form>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteConfirmation({
+                              isOpen: true,
+                              title: "Deactivate Partner Store",
+                              targetLabel: s.name,
+                              message: `Are you sure you want to deactivate ${s.name}? Its entrance check-in sign will be revoked immediately.`,
+                              onConfirm: async () => {
+                                const fd = new FormData();
+                                fd.append("storeId", s.id);
+                                await deleteStore(fd);
+                                showToast(`Deactivated store ${s.name}`, "success", "Store Deactivated");
+                              }
+                            });
+                          }}
+                          className="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-rose-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 transition"
+                          title="Deactivate Store"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1920,75 +1934,97 @@ export function AdminManagementView({
         </div>
 
         {/* Lower Screen Enrichment: Storefront Check-in Poster Preview + Rewards */}
-        <div className="grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
+        <div className="grid gap-6 lg:grid-cols-[1.25fr_.75fr] items-start">
           {/* Printable Entrance Sign Card */}
-          <div className="panel p-6 bg-gradient-to-br from-white to-blue-50/50 border shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs space-y-5">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
-                <h3 className="font-black text-navy text-base">Storefront Check-In Sign Posters</h3>
-                <p className="text-xs text-muted">Each active store has its own unique, revocable check-in QR credential.</p>
+                <h3 className="font-bold text-[#0F1F38] text-[15px]">Storefront Check-In Sign Posters</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Each active store has its own unique, revocable check-in QR credential.</p>
               </div>
               <Badge tone="green">A4 / Letter Poster</Badge>
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               {stores.filter((store) => store.is_active).map((store) => (
-                <div key={store.id} className="rounded-2xl border-2 border-dashed border-brand/30 bg-white p-5 text-center shadow-sm">
-                  <span className="eyebrow font-black text-brand">CART2CLASS LEARNING PARTNER</span>
+                <div key={store.id} className="flex flex-col items-center justify-between rounded-2xl border border-slate-200/90 bg-[#FAFBFD] p-5 text-center">
+                  <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 ring-1 ring-blue-200/70">
+                    Store Check-In Sign
+                  </span>
                   <div className="mt-3 flex flex-col items-center justify-center gap-2">
-                    <EntityAvatar src={store.logo_url} alt={store.name} kind="store" size="lg" shape="square" />
-                    <h4 className="text-xl font-black text-navy">{store.name}</h4>
+                    <EntityAvatar src={store.logo_url} alt={store.name} kind="store" size="md" shape="square" />
+                    <h4 className="text-base font-bold text-[#0F1F38] leading-snug">{store.name}</h4>
                   </div>
-                  <p className="mx-auto mt-3 max-w-sm text-xs leading-relaxed text-muted">Students scan this store&apos;s sign to verify their visit and begin an aisle mission.</p>
+                  <p className="mx-auto mt-1.5 max-w-[230px] text-xs leading-5 text-slate-500">
+                    Students scan this sign to check in and begin an aisle mission.
+                  </p>
                   <div className="py-4">
                     <QrExportButton
                       bare
                       autoIssue
-                      size={150}
+                      size={148}
                       type="store"
                       target={{ id: store.id, label: store.name, subtitle: "Store check-in · Scan to begin a Cart2Class mission" }}
                     />
                   </div>
-                  <p className="text-[11px] font-medium text-muted">Position at child eye-level near the store entrance or produce section.</p>
+                  <p className="text-[11px] text-slate-400">
+                    Place at child eye-level near the entrance or produce aisle.
+                  </p>
                 </div>
               ))}
-              {!stores.some((store) => store.is_active) && <p className="text-xs text-muted">No active store check-in signs are available.</p>}
+              {!stores.some((store) => store.is_active) && (
+                <p className="text-xs text-slate-500">No active store check-in signs are available.</p>
+              )}
             </div>
           </div>
 
           {/* Sponsored Classroom Rewards */}
-          <div className="panel p-6 bg-white border shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs space-y-5">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
-                <h3 className="font-black text-navy text-base">Sponsored Classroom Rewards</h3>
-                <p className="text-xs text-muted">Class goals backed by partner grocery stores</p>
+                <h3 className="font-bold text-[#0F1F38] text-[15px]">Sponsored Classroom Rewards</h3>
+                <p className="text-xs text-slate-500 mt-0.5">Class goals backed by partner grocery stores</p>
               </div>
-              <Trophy className="h-5 w-5 text-amber-500" />
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600">
+                <Trophy className="h-4 w-4" />
+              </span>
             </div>
 
             {rewards.length > 0 ? (
-              <div className="space-y-4">
-                {rewards.map((rw) => (
-                  <div key={rw.id} className="panel bg-slate-50/70 p-5 rounded-xl border space-y-2.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-black text-navy text-sm">{rw.title}</span>
-                      <Badge tone={rw.status === "ready" ? "green" : "amber"}>{rw.status.replace("_", " ")}</Badge>
+              <div className="space-y-3">
+                {rewards.map((rw) => {
+                  const pct = Math.round(
+                    Math.min(100, ((rw.current_stars || 0) / (rw.target_stars || 100)) * 100)
+                  );
+                  return (
+                    <div key={rw.id} className="rounded-xl border border-slate-200/80 bg-[#FAFBFD] p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-[#0F1F38] text-sm block">{rw.title}</span>
+                          <span className="text-xs text-slate-500">{pct}% of class star goal reached</span>
+                        </div>
+                        <Badge tone={rw.status === "ready" ? "green" : "amber"}>
+                          {rw.status.replace("_", " ")}
+                        </Badge>
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between text-xs font-semibold">
+                          <span className="text-slate-500">Progress</span>
+                          <span className="text-blue-700 font-bold">{rw.current_stars} / {rw.target_stars} ★</span>
+                        </div>
+                        <div className="w-full bg-slate-200/80 rounded-full h-2.5 overflow-hidden">
+                          <div
+                            className="bg-blue-600 h-2.5 rounded-full transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex justify-between text-xs text-muted font-bold">
-                      <span>Progress:</span>
-                      <span className="text-brand font-black">{rw.current_stars} / {rw.target_stars} ★</span>
-                    </div>
-                    <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden border">
-                      <div
-                        className="bg-brand h-3 rounded-full transition-all"
-                        style={{ width: `${Math.min(100, ((rw.current_stars || 0) / (rw.target_stars || 100)) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
-              <p className="text-xs text-muted">No reward goals currently connected to this store.</p>
+              <p className="text-xs text-slate-500">No reward goals currently connected to this store.</p>
             )}
           </div>
         </div>

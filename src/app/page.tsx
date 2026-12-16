@@ -1,436 +1,361 @@
-import Image from "next/image";
 import Link from "next/link";
+import { BrandLogo, BrandName, BrandOrganization } from "@/components/shared/brand-logo";
 import {
   ArrowRight,
-  Sparkles,
-  ShieldCheck,
+  Barcode,
+  Calculator,
+  Check,
   GraduationCap,
   HeartHandshake,
-  Store,
-  ShieldAlert,
-  Volume2,
-  Barcode,
+  Lock,
   Mic,
-  Calculator,
-  CheckCircle2,
-  ChevronDown
+  ShieldCheck,
+  Store,
+  Volume2,
+  WifiOff,
 } from "lucide-react";
 
 const publicLinks = [
   ["Privacy Policy", "/privacy-policy"],
   ["Terms of Service", "/terms-and-conditions"],
-  ["Data Deletion", "/data-deletion"],
   ["Child Safety", "/child-safety"],
+  ["Data Deletion", "/data-deletion"],
   ["About A.L.M.A.", "/about"],
-  ["Contact Support", "/contact"]
+  ["Contact", "/contact"],
 ] as const;
 
-const portalGateways = [
-  {
-    role: "admin",
-    name: "Super Admin",
-    title: "Super Admin & Governance",
-    url: "/super-admin",
-    colorName: "Blues",
-    themeBg: "bg-gradient-to-br from-[#071329] via-[#0F2342] to-[#142B4A]",
-    accentGlow: "bg-blue-400/20",
-    pillColor: "bg-blue-400/20 text-cyan-200 border-blue-400/30",
-    buttonClass: "bg-blue-500 hover:bg-blue-400 text-white shadow-blue-900/40",
-    icon: ShieldAlert,
-    tagline: "District-Wide Curriculum & Enterprise Oversight",
-    description:
-      "Govern schools, approve mission libraries, monitor store partnerships, and inspect enterprise COPPA compliance.",
-    highlights: [
-      "School & classroom district administration",
-      "Mission library review & global approvals",
-      "Store partner kiosk onboarding & audits",
-      "Certified FERPA / COPPA governance"
-    ]
-  },
+const portals = [
   {
     role: "teacher",
-    name: "Teachers",
-    title: "Teacher Classroom Workspace",
-    url: "/teacher",
-    colorName: "Purple",
-    themeBg: "bg-gradient-to-br from-[#2D0B4E] via-[#4A1577] to-[#6B21A8]",
-    accentGlow: "bg-purple-400/20",
-    pillColor: "bg-purple-400/20 text-purple-200 border-purple-400/30",
-    buttonClass: "bg-purple-500 hover:bg-purple-400 text-white shadow-purple-900/40",
+    name: "Teacher Portal",
+    audience: "Classroom Educators",
+    href: "/teacher",
     icon: GraduationCap,
-    tagline: "Classroom Missions & Student Audio Telemetry",
-    description:
-      "Assign standards-aligned grocery missions, review student voice recordings, print QR cards, and award class stars.",
-    highlights: [
-      "Visual Mission Builder with picture choices",
-      "Student voice recording player & feedback",
-      "Printable student QR login cards & badges",
-      "Real-time class star goal tracker"
-    ]
+    iconBox: "bg-violet-50 text-violet-700 ring-1 ring-violet-200/80",
+    badge: "bg-violet-50 text-violet-700",
+    cta: "bg-violet-700 text-white hover:bg-violet-800",
+    summary:
+      "Build standards-aligned grocery missions, print passwordless student QR cards, review oral reading recordings, and track class star goals.",
+    features: [
+      "Visual K–2 mission builder & scheduling",
+      "Private student voice recording playback",
+      "Printable classroom QR login cards",
+      "Class star goals & progress tracking",
+    ],
   },
   {
     role: "parent",
-    name: "Parents & Guardians",
-    title: "Parent & Family Portal",
-    url: "/parent",
-    colorName: "Yellows",
-    themeBg: "bg-gradient-to-br from-[#682B05] via-[#8D3B07] to-[#B45309]",
-    accentGlow: "bg-amber-400/25",
-    pillColor: "bg-amber-400/20 text-amber-200 border-amber-400/30",
-    buttonClass: "bg-amber-500 hover:bg-amber-400 text-white shadow-amber-950/40",
+    name: "Parent & Family Portal",
+    audience: "Parents & Guardians",
+    href: "/parent",
     icon: HeartHandshake,
-    tagline: "Celebrate Grocery Learning & Audio Memories",
-    description:
-      "Listen to in-store reading recordings, follow quest progress, celebrate grocery stars, and connect safely with family invite codes.",
-    highlights: [
-      "Listen to child voice reading recordings",
-      "Track grocery stars & completed missions",
-      "Instant student linking with safe invite codes",
-      "100% ad-free & COPPA child privacy safe"
-    ]
+    iconBox: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
+    badge: "bg-amber-50 text-amber-800",
+    cta: "bg-amber-600 text-white hover:bg-amber-700",
+    summary:
+      "Follow your child’s grocery learning adventures, listen to saved reading clips, celebrate earned stars, and link children with an invite code.",
+    features: [
+      "Private audio playback of reading passages",
+      "Completed missions & earned star history",
+      "Simple family invite-code student linking",
+      "Zero ads and full data deletion controls",
+    ],
   },
   {
     role: "store",
-    name: "Store Partners",
-    title: "Store Partner Retail Kiosk",
-    url: "/store",
-    colorName: "Greens",
-    themeBg: "bg-gradient-to-br from-[#022C22] via-[#064E3B] to-[#047857]",
-    accentGlow: "bg-emerald-400/20",
-    pillColor: "bg-emerald-400/20 text-emerald-200 border-emerald-400/30",
-    buttonClass: "bg-emerald-500 hover:bg-emerald-400 text-white shadow-emerald-950/40",
+    name: "Store Partner Portal",
+    audience: "Partner Grocery Stores",
+    href: "/store",
     icon: Store,
-    tagline: "Community Discovery Carts & Produce Barcodes",
+    iconBox: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
+    badge: "bg-emerald-50 text-emerald-800",
+    cta: "bg-emerald-700 text-white hover:bg-emerald-800",
+    summary:
+      "Manage store check-in QR signs, maintain produce barcodes for aisle discovery, and coordinate class reward pickups with local schools.",
+    features: [
+      "Storefront QR check-in code management",
+      "Grocery & produce barcode mapping",
+      "Aggregate class participation metrics",
+      "Zero access to individual student identities",
+    ],
+  },
+  {
+    role: "admin",
+    name: "Administrator Portal",
+    audience: "District & A.L.M.A. Staff",
+    href: "/admin",
+    icon: ShieldCheck,
+    iconBox: "bg-blue-50 text-blue-700 ring-1 ring-blue-200/80",
+    badge: "bg-blue-50 text-blue-800",
+    cta: "bg-[#0F2440] text-white hover:bg-slate-800",
+    summary:
+      "Oversee participating schools, manage rosters and store partnerships, review shared curriculum missions, and audit COPPA/FERPA compliance.",
+    features: [
+      "Multi-school & classroom governance",
+      "Curriculum library review & approvals",
+      "Store partnership & kiosk oversight",
+      "Audit logs & compliance policy management",
+    ],
+  },
+] as const;
+
+const stages = [
+  {
+    step: "01",
+    title: "Sounds",
+    subtitle: "Phonemic Awareness",
+    icon: Volume2,
+    iconClass: "bg-violet-50 text-violet-700 ring-1 ring-violet-200/80",
     description:
-      "Provide kid-friendly discovery carts, verify store check-ins, map produce barcodes, and champion neighborhood schools.",
-    highlights: [
-      "1-tap discovery cart PIN check-in kiosk",
-      "Produce & grocery barcode mapping tool",
-      "School engagement & foot-traffic metrics",
-      "Community educational sponsorship"
-    ]
-  }
-];
+      "Students listen to spoken beginning-sound prompts and match everyday grocery items with audio cues.",
+  },
+  {
+    step: "02",
+    title: "Letters & Barcodes",
+    subtitle: "Phonics & Aisle Discovery",
+    icon: Barcode,
+    iconClass: "bg-blue-50 text-blue-700 ring-1 ring-blue-200/80",
+    description:
+      "Learners decode target words and scan real grocery product barcodes right in the produce aisle.",
+  },
+  {
+    step: "03",
+    title: "Read Aloud",
+    subtitle: "Oral Reading Fluency",
+    icon: Mic,
+    iconClass: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
+    description:
+      "Children read short store signs aloud and record a private voice clip for their teacher and family.",
+  },
+  {
+    step: "04",
+    title: "Grocery Math",
+    subtitle: "Real-World Number Sense",
+    icon: Calculator,
+    iconClass: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
+    description:
+      "Using the items scanned in Stage 2, learners compare prices and weights with interactive visual counters.",
+  },
+] as const;
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[#FDFEFE] text-slate-900 selection:bg-brand selection:text-white">
-      {/* 1. TOP NAVIGATION BAR */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white p-1 shadow-md shadow-navy/10 border border-slate-100 transition group-hover:scale-105">
-              <Image
-                src="/cart2class-logo.png"
-                width={48}
-                height={48}
-                alt="Cart2Class logo"
-                className="h-full w-full object-contain"
-                priority
-              />
-            </div>
-            <div>
-              <p className="text-2xl font-black tracking-tight text-navy">Cart2Class</p>
-              <p className="text-[11px] font-bold tracking-wide text-brand uppercase">
-                A.L.M.A. Learning Portal
+    <div className="min-h-screen bg-white text-[#0F1F38] selection:bg-blue-100 selection:text-blue-900">
+      {/* HEADER */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-xl border border-slate-200/80 bg-white p-1 shadow-xs">
+              <BrandLogo width={36} height={36} priority />
+            </span>
+            <div className="leading-tight">
+              <p className="text-lg font-extrabold tracking-tight text-[#0F1F38]">
+                <BrandName />
+              </p>
+              <p className="text-[11px] font-semibold tracking-wide text-slate-500">
+                <BrandOrganization /> Learning Portal
               </p>
             </div>
           </Link>
 
-          {/* Nav links */}
-          <nav className="hidden items-center gap-6 md:flex text-sm font-bold text-slate-600">
-            <a href="#portals" className="transition hover:text-navy">
-              The 4 Portals
+          <nav className="hidden items-center gap-8 text-sm font-semibold text-slate-600 md:flex">
+            <a href="#portals" className="transition hover:text-[#0F1F38]">
+              Portals
             </a>
-            <a href="#experience" className="transition hover:text-navy">
-              Learning Missions
+            <a href="#how-it-works" className="transition hover:text-[#0F1F38]">
+              How It Works
             </a>
-            <a href="#safety" className="transition hover:text-navy">
-              Child Safety
+            <a href="#privacy" className="transition hover:text-[#0F1F38]">
+              Privacy &amp; Safety
             </a>
-            <Link href="/about" className="transition hover:text-navy">
+            <Link href="/about" className="transition hover:text-[#0F1F38]">
               About
             </Link>
           </nav>
 
-          {/* Quick Portal Switcher Pills */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <a
               href="#portals"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-navy px-4 py-2.5 text-xs sm:text-sm font-black text-white shadow-md shadow-navy/20 transition hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F2440] px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
             >
-              Access Portals <ChevronDown className="h-4 w-4" />
+              Sign In
+              <ArrowRight className="h-4 w-4" />
             </a>
           </div>
         </div>
       </header>
 
-      {/* 2. HERO SECTION WITH VERY VERY LARGE CONTENT TEXT & FLOATING ANIMATIONS */}
-      <section className="relative overflow-hidden pt-12 pb-24 lg:pt-20 lg:pb-36 bg-gradient-to-b from-slate-50 via-white to-slate-50/50">
-        {/* Ambient background blur circles */}
-        <div className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 h-[40rem] w-[55rem] rounded-full bg-blue-100/60 blur-3xl -z-10" />
-        <div className="pointer-events-none absolute -left-20 top-72 h-[30rem] w-[30rem] rounded-full bg-amber-100/50 blur-3xl -z-10" />
-        <div className="pointer-events-none absolute -right-20 top-80 h-[30rem] w-[30rem] rounded-full bg-purple-100/50 blur-3xl -z-10" />
+      {/* HERO */}
+      <section className="border-b border-slate-200/70 bg-gradient-to-b from-[#F8FAFC] to-white">
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            {/* Left copy */}
+            <div className="lg:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-blue-50/70 px-3.5 py-1 text-xs font-semibold text-blue-800">
+                <ShieldCheck className="h-3.5 w-3.5 text-blue-700" />
+                A.L.M.A. · K–2 Grocery Learning Program
+              </div>
 
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center relative">
-          {/* Eyebrow Badge */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-4 py-1.5 text-xs sm:text-sm font-black text-blue-800 shadow-sm backdrop-blur-sm animate-pulse-soft">
-            <Sparkles className="h-4 w-4 text-blue-600" />
-            <span>K-2 REAL-WORLD EDUCATIONAL ECOSYSTEM</span>
-          </div>
+              <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-[#0F1F38] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1]">
+                Turn everyday grocery trips into K–2 reading and math milestones.
+              </h1>
 
-          {/* VERY VERY LARGE CONTENT HEADLINE */}
-          <h1 className="mt-8 text-5xl sm:text-7xl md:text-8xl lg:text-9xl font-black tracking-tight leading-[0.93] text-navy">
-            A Grocery Trip Can Grow a{" "}
-            <span className="bg-gradient-to-r from-blue-700 via-purple-600 to-amber-600 bg-clip-text text-transparent">
-              Lifelong Learner.
-            </span>
-          </h1>
+              <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+                Cart2Class connects classrooms, families, and neighborhood grocery stores
+                through guided, offline-first learning missions built for early elementary
+                learners.
+              </p>
 
-          {/* Hero Subtitle */}
-          <p className="mt-8 max-w-4xl mx-auto text-lg sm:text-2xl md:text-3xl font-medium leading-relaxed sm:leading-relaxed text-slate-600">
-            Turn everyday grocery shopping into standards-aligned reading, phonics, and math adventures. A connected learning community for families, teachers, store partners and A.L.M.A. administrators.
-          </p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <a
+                  href="#portals"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0F2440] px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
+                >
+                  Choose Your Portal
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+                <Link
+                  href="/child-safety"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+                >
+                  <Lock className="h-4 w-4 text-emerald-700" />
+                  Child Safety &amp; COPPA
+                </Link>
+              </div>
 
-          {/* Primary Action Buttons */}
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <a
-              href="#portals"
-              className="inline-flex items-center gap-2 rounded-2xl bg-navy px-8 py-4 text-base sm:text-lg font-black text-white shadow-xl shadow-navy/25 transition hover:scale-105 hover:bg-slate-800 active:scale-95"
-            >
-              Choose Your Role Portal
-              <ArrowRight className="h-5 w-5" />
-            </a>
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-200/80 pt-6 text-xs font-semibold text-slate-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="h-4 w-4 text-emerald-600" />
+                  COPPA &amp; FERPA Aligned
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="h-4 w-4 text-emerald-600" />
+                  Zero Ads or Trackers
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="h-4 w-4 text-emerald-600" />
+                  100% Offline-Capable App
+                </span>
+              </div>
+            </div>
 
-            <Link
-              href="/privacy-policy"
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-7 py-4 text-base sm:text-lg font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:border-slate-400"
-            >
-              <ShieldCheck className="h-5 w-5 text-emerald-600" />
-              COPPA Certified Safe
-            </Link>
-          </div>
-
-          {/* Floating High-Quality Animated Badges */}
-          <div className="mt-16 relative mx-auto max-w-5xl">
-            {/* Center Mascot & Graphic Presentation */}
-            <div className="relative mx-auto w-full max-w-3xl rounded-[2.5rem] border border-slate-200 bg-white/90 p-6 sm:p-10 shadow-2xl shadow-navy/10 backdrop-blur-sm">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pb-6 border-b border-slate-100">
-                <div className="flex items-center gap-4">
-                  <div className="grid h-16 w-16 place-items-center rounded-2xl bg-white p-2 shadow-lg shadow-black/10 border border-slate-100">
-                    <Image
-                      src="/cart2class-logo.png"
-                      width={64}
-                      height={64}
-                      alt="Cart2Class logo"
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                  <div className="text-left">
-                    <p className="text-xl font-black text-navy">Cart2Class Mobile Kiosk</p>
-                    <p className="text-xs font-bold text-emerald-600 flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                      100% Offline-Capable In Any Partner Store
+            {/* Right Quick Portal Access Card */}
+            <div className="lg:col-span-5">
+              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_8px_30px_rgba(15,31,56,0.06)]">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Direct Sign-In
                     </p>
+                    <h2 className="mt-0.5 text-lg font-bold text-[#0F1F38]">
+                      Select your workspace
+                    </h2>
                   </div>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                    Live
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-500 bg-slate-100/80 px-3.5 py-1.5 rounded-full">
-                  <span>Common Core K-2</span>
-                  <span>·</span>
-                  <span>A.L.M.A. Verified</span>
+                <div className="mt-4 space-y-2.5">
+                  {portals.map((portal) => {
+                    const Icon = portal.icon;
+                    return (
+                      <Link
+                        key={portal.role}
+                        href={portal.href}
+                        className="group flex items-center justify-between rounded-xl border border-slate-200/80 bg-[#FAFBFD] px-4 py-3 transition hover:border-slate-300 hover:bg-white hover:shadow-xs"
+                      >
+                        <div className="flex items-center gap-3.5">
+                          <span
+                            className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${portal.iconBox}`}
+                          >
+                            <Icon className="h-5 w-5" />
+                          </span>
+                          <div>
+                            <p className="text-sm font-bold text-[#0F1F38]">
+                              {portal.name}
+                            </p>
+                            <p className="text-xs text-slate-500">{portal.audience}</p>
+                          </div>
+                        </div>
+                        <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-[#0F1F38]" />
+                      </Link>
+                    );
+                  })}
                 </div>
-              </div>
 
-              {/* 4 Interactive Role Badges Grid */}
-              <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
-                <Link
-                  href="/super-admin"
-                  className="group rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 transition hover:shadow-md hover:scale-105"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-blue-900">Super Admin</span>
-                    <ArrowRight className="h-3 w-3 text-blue-600 transition group-hover:translate-x-1" />
-                  </div>
-                  <p className="mt-1 text-xs text-blue-700/80 font-medium">District Scale</p>
-                  <p className="mt-2 text-[11px] font-black uppercase text-blue-800">/super-admin</p>
-                </Link>
-
-                <Link
-                  href="/teacher"
-                  className="group rounded-2xl border border-purple-200 bg-purple-50/70 p-3.5 transition hover:shadow-md hover:scale-105"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-purple-900">Teachers</span>
-                    <ArrowRight className="h-3 w-3 text-purple-600 transition group-hover:translate-x-1" />
-                  </div>
-                  <p className="mt-1 text-xs text-purple-700/80 font-medium">Class Missions</p>
-                  <p className="mt-2 text-[11px] font-black uppercase text-purple-800">/teacher</p>
-                </Link>
-
-                <Link
-                  href="/parent"
-                  className="group rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 transition hover:shadow-md hover:scale-105"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-amber-900">Parents</span>
-                    <ArrowRight className="h-3 w-3 text-amber-600 transition group-hover:translate-x-1" />
-                  </div>
-                  <p className="mt-1 text-xs text-amber-700/80 font-medium">Family Audio</p>
-                  <p className="mt-2 text-[11px] font-black uppercase text-amber-800">/parent</p>
-                </Link>
-
-                <Link
-                  href="/store"
-                  className="group rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 transition hover:shadow-md hover:scale-105"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-emerald-900">Store Partner</span>
-                    <ArrowRight className="h-3 w-3 text-emerald-600 transition group-hover:translate-x-1" />
-                  </div>
-                  <p className="mt-1 text-xs text-emerald-700/80 font-medium">Retail Kiosks</p>
-                  <p className="mt-2 text-[11px] font-black uppercase text-emerald-800">/store</p>
-                </Link>
-              </div>
-            </div>
-
-            {/* Floating Live Simulation Badges around the Hero */}
-            <div className="hidden lg:block absolute -top-8 -left-12 animate-float-slow">
-              <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-md">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-100 text-xl">
-                  🍎
-                </span>
-                <div className="text-left">
-                  <p className="text-xs font-black text-ink">Fruit Scout Mission</p>
-                  <p className="text-[11px] font-bold text-amber-600">Found 3 Apples! +5 Stars ⭐</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="hidden lg:block absolute -top-8 -right-12 animate-float-reverse">
-              <div className="flex items-center gap-3 rounded-2xl border border-purple-200 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-md">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-purple-100 text-purple-700">
-                  <Mic className="h-5 w-5" />
-                </span>
-                <div className="text-left">
-                  <p className="text-xs font-black text-ink">Voice Reading Quest</p>
-                  <p className="text-[11px] font-bold text-purple-600">Reading Aloud Passed (100%)</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="hidden lg:block absolute -bottom-6 -left-14 animate-float-reverse">
-              <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-md">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
-                  <Barcode className="h-5 w-5" />
-                </span>
-                <div className="text-left">
-                  <p className="text-xs font-black text-ink">Produce Barcode Scanned</p>
-                  <p className="text-[11px] font-bold text-emerald-600">Fresh Carrot · UPC Verified</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="hidden lg:block absolute -bottom-6 -right-14 animate-float-slow">
-              <div className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-white/95 px-4 py-3 shadow-xl backdrop-blur-md">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-100 text-blue-700">
-                  <Sparkles className="h-5 w-5" />
-                </span>
-                <div className="text-left">
-                  <p className="text-xs font-black text-ink">Mrs. Taylor&apos;s Class</p>
-                  <p className="text-[11px] font-bold text-blue-600">68/100 Stars · Goal Active 🌟</p>
-                </div>
+                <p className="mt-4 text-center text-xs text-slate-500">
+                  Students sign in on the Cart2Class mobile/tablet app using their classroom
+                  QR card.
+                </p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. THE 4 DEDICATED PORTALS SECTION WITH COLOR THEMES */}
-      <section id="portals" className="py-24 bg-slate-900 text-white relative overflow-hidden">
-        {/* Glow ambient background */}
-        <div className="pointer-events-none absolute left-1/4 top-0 h-[40rem] w-[40rem] rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="pointer-events-none absolute right-1/4 bottom-0 h-[40rem] w-[40rem] rounded-full bg-purple-500/10 blur-3xl" />
-
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-teal-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Role-Separated Portals
-            </span>
-
-            <h2 className="mt-6 text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.02]">
-              Four Portals. One United Ecosystem.
+      {/* ROLE PORTALS SECTION (CLEAN LIGHT PALETTE) */}
+      <section id="portals" className="border-b border-slate-200/70 bg-[#F8FAFC] py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-blue-700">
+              Role-Based Workspaces
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0F1F38] sm:text-4xl">
+              Four dedicated portals, built with strict role separation.
             </h2>
-
-            <p className="mt-5 text-lg sm:text-xl text-slate-300 leading-relaxed">
-              Each stakeholder has a dedicated, color-coded workspace with custom tools, strict credential validation, and FERPA/COPPA compliance.
+            <p className="mt-3 text-base leading-7 text-slate-600">
+              Every user sees only what belongs to their role—protecting student privacy
+              while keeping teachers, parents, and partner stores in sync.
             </p>
           </div>
 
-          {/* 4 Large Interactive Role Cards */}
-          <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-8">
-            {portalGateways.map((item) => {
-              const Icon = item.icon;
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+            {portals.map((portal) => {
+              const Icon = portal.icon;
               return (
                 <div
-                  key={item.role}
-                  className={`relative rounded-[2.5rem] border border-white/15 ${item.themeBg} p-8 sm:p-10 shadow-2xl flex flex-col justify-between overflow-hidden group transition duration-300 hover:scale-[1.02] hover:shadow-black/50`}
+                  key={portal.role}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-7 shadow-xs transition hover:border-slate-300 hover:shadow-md"
                 >
-                  {/* Subtle orb glow */}
-                  <div
-                    className={`pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full ${item.accentGlow} blur-2xl group-hover:scale-125 transition duration-500`}
-                  />
-
                   <div>
-                    {/* Top Pill & Icon */}
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-4">
                       <span
-                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-black uppercase tracking-wider ${item.pillColor}`}
+                        className={`grid h-11 w-11 place-items-center rounded-xl ${portal.iconBox}`}
                       >
-                        <Icon className="h-4 w-4" />
-                        {item.name} · {item.colorName}
+                        <Icon className="h-5 w-5" />
                       </span>
-
-                      <span className="font-mono text-xs font-bold text-white/50 tracking-wider">
-                        {item.url}
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${portal.badge}`}
+                      >
+                        {portal.audience}
                       </span>
                     </div>
 
-                    {/* Title */}
-                    <h3 className="mt-6 text-3xl sm:text-4xl font-black tracking-tight text-white">
-                      {item.title}
+                    <h3 className="mt-5 text-xl font-bold text-[#0F1F38]">
+                      {portal.name}
                     </h3>
-
-                    {/* Tagline */}
-                    <p className="mt-2 text-sm font-bold text-white/80 uppercase tracking-wider">
-                      {item.tagline}
+                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                      {portal.summary}
                     </p>
 
-                    {/* Description */}
-                    <p className="mt-4 text-base leading-7 text-white/90">
-                      {item.description}
-                    </p>
-
-                    {/* Highlights list */}
-                    <ul className="mt-6 space-y-2.5 border-t border-white/15 pt-5 text-sm text-white/85">
-                      {item.highlights.map((feat, i) => (
-                        <li key={i} className="flex items-center gap-2.5">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-white/80" />
+                    <ul className="mt-5 space-y-2 border-t border-slate-100 pt-5 text-sm text-slate-700">
+                      {portal.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2.5">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                           <span>{feat}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  {/* Direct Link Action Button */}
-                  <div className="mt-8 pt-4">
+                  <div className="mt-7">
                     <Link
-                      href={item.url}
-                      className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-base font-black transition ${item.buttonClass}`}
+                      href={portal.href}
+                      className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${portal.cta}`}
                     >
-                      Enter {item.name} Portal
-                      <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" />
+                      Open {portal.name}
+                      <ArrowRight className="h-4 w-4" />
                     </Link>
                   </div>
                 </div>
@@ -440,127 +365,121 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. THE 4-STAGE LEARNING EXPERIENCE */}
-      <section id="experience" className="py-24 bg-white relative">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto">
-            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-black uppercase tracking-wider text-muted">
-              In-Store Pedagogy
-            </span>
-            <h2 className="mt-5 text-4xl sm:text-6xl font-black tracking-tight text-navy">
-              From Grocery Aisles to Classroom Mastery.
+      {/* 4-STAGE LEARNING PATHWAY */}
+      <section id="how-it-works" className="border-b border-slate-200/70 bg-white py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-blue-700">
+              The 4-Stage Learning Adventure
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0F1F38] sm:text-4xl">
+              From grocery aisles to classroom mastery.
             </h2>
-            <p className="mt-4 text-lg text-slate-600">
-              Students complete 4 interactive stages designed specifically for K-2 early childhood literacy and mathematics standards:
+            <p className="mt-3 text-base leading-7 text-slate-600">
+              Each mission guides Kindergarten through 2nd Grade students through four
+              research-backed literacy and math steps—working seamlessly even without
+              store Wi-Fi.
             </p>
           </div>
 
-          <div className="mt-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 shadow-sm transition hover:shadow-md hover:-translate-y-1">
-              <div className="grid h-14 w-14 place-items-center rounded-2xl bg-blue-100 text-blue-700">
-                <Volume2 className="h-7 w-7" />
-              </div>
-              <p className="mt-5 text-xs font-black uppercase tracking-wider text-blue-600">Stage 1</p>
-              <h3 className="mt-1 text-xl font-black text-navy">Phonemic Sounds</h3>
-              <p className="mt-3 text-sm text-slate-600 leading-6">
-                Listen to spoken prompts and initial sound clues to match letters with grocery items (e.g. &apos;/b/ for banana&apos;).
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 shadow-sm transition hover:shadow-md hover:-translate-y-1">
-              <div className="grid h-14 w-14 place-items-center rounded-2xl bg-purple-100 text-purple-700">
-                <Barcode className="h-7 w-7" />
-              </div>
-              <p className="mt-5 text-xs font-black uppercase tracking-wider text-purple-600">Stage 2</p>
-              <h3 className="mt-1 text-xl font-black text-navy">Product Discovery</h3>
-              <p className="mt-3 text-sm text-slate-600 leading-6">
-                Navigate the produce section, find farm-fresh items, and scan real store barcodes right from the discovery cart.
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 shadow-sm transition hover:shadow-md hover:-translate-y-1">
-              <div className="grid h-14 w-14 place-items-center rounded-2xl bg-amber-100 text-amber-700">
-                <Mic className="h-7 w-7" />
-              </div>
-              <p className="mt-5 text-xs font-black uppercase tracking-wider text-amber-600">Stage 3</p>
-              <h3 className="mt-1 text-xl font-black text-navy">Reading Aloud</h3>
-              <p className="mt-3 text-sm text-slate-600 leading-6">
-                Read age-appropriate decodable stories and record voice passages for teacher grading and family pride.
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 shadow-sm transition hover:shadow-md hover:-translate-y-1">
-              <div className="grid h-14 w-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
-                <Calculator className="h-7 w-7" />
-              </div>
-              <p className="mt-5 text-xs font-black uppercase tracking-wider text-emerald-600">Stage 4</p>
-              <h3 className="mt-1 text-xl font-black text-navy">Grocery Math</h3>
-              <p className="mt-3 text-sm text-slate-600 leading-6">
-                Calculate unit prices, weigh produce on scales, and count change to build practical early math confidence.
-              </p>
-            </div>
+          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {stages.map((stage) => {
+              const Icon = stage.icon;
+              return (
+                <div
+                  key={stage.step}
+                  className="rounded-2xl border border-slate-200/80 bg-[#FAFBFD] p-6"
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`grid h-11 w-11 place-items-center rounded-xl ${stage.iconClass}`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="font-mono text-xs font-bold text-slate-400">
+                      STAGE {stage.step}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-lg font-bold text-[#0F1F38]">
+                    {stage.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-500">
+                    {stage.subtitle}
+                  </p>
+                  <p className="mt-3 text-sm leading-6 text-slate-600">
+                    {stage.description}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* 5. PRIVACY, SAFETY & COMPLIANCE GUARANTEE */}
-      <section id="safety" className="py-20 bg-slate-50 border-t border-slate-200">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-[2.5rem] border border-slate-200 bg-white p-8 sm:p-14 shadow-panel">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-emerald-800">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  COPPA & FERPA Certified
-                </span>
+      {/* PRIVACY & OFFLINE RELIABILITY */}
+      <section id="privacy" className="bg-[#F4F7FB] py-16 sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-8 shadow-xs sm:p-12">
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/80">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                  COPPA &amp; FERPA Privacy Standards
+                </div>
 
-                <h2 className="mt-4 text-3xl sm:text-5xl font-black tracking-tight text-navy leading-tight">
-                  Student Privacy Always Comes First.
+                <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-[#0F1F38] sm:text-3xl">
+                  Built from the ground up for child safety and offline reliability.
                 </h2>
 
-                <p className="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed">
-                  Cart2Class is engineered strictly for early learners. We collect zero commercial data, display zero advertisements, and never sell or track student activities across third parties.
+                <p className="mt-3 text-base leading-7 text-slate-600">
+                  Student learning stays private and supervised. Mission assets are cached
+                  and verified on-device before shopping, and voice recordings are accessible
+                  only to the student’s assigned teacher and linked parent or guardian.
                 </p>
 
-                <div className="mt-6 flex flex-wrap gap-4 text-sm font-bold text-slate-700">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Passwordless QR Cards
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Encrypted Voice Clips
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Parent Deletion Rights
-                  </div>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link
+                    href="/privacy-policy"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    Read Privacy Policy
+                  </Link>
+                  <Link
+                    href="/data-deletion"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                  >
+                    Data Deletion Rights
+                  </Link>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5 text-center">
-                  <p className="text-4xl font-black text-navy">100%</p>
-                  <p className="mt-1 text-xs font-bold text-slate-500 uppercase tracking-wide">
-                    Ad-Free Kid Safety
+              <div className="grid grid-cols-2 gap-4 lg:col-span-5">
+                <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-5">
+                  <Lock className="h-5 w-5 text-emerald-700" />
+                  <p className="mt-3 text-base font-bold text-[#0F1F38]">No GPS Tracking</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600">
+                    Check-in uses an in-store QR sign—location permissions are never requested.
                   </p>
                 </div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5 text-center">
-                  <p className="text-4xl font-black text-navy">4 Roles</p>
-                  <p className="mt-1 text-xs font-bold text-slate-500 uppercase tracking-wide">
-                    Strict Separation
+                <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-5">
+                  <WifiOff className="h-5 w-5 text-blue-700" />
+                  <p className="mt-3 text-base font-bold text-[#0F1F38]">Offline-First</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600">
+                    All progress and recordings save locally and sync automatically when online.
                   </p>
                 </div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5 text-center">
-                  <p className="text-4xl font-black text-navy">Offline</p>
-                  <p className="mt-1 text-xs font-bold text-slate-500 uppercase tracking-wide">
-                    Tablet Capable
+                <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-5">
+                  <Mic className="h-5 w-5 text-amber-700" />
+                  <p className="mt-3 text-base font-bold text-[#0F1F38]">Private Audio</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600">
+                    Reading clips are never auto-scored by AI or shared publicly.
                   </p>
                 </div>
-                <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5 text-center">
-                  <p className="text-4xl font-black text-navy">K-2</p>
-                  <p className="mt-1 text-xs font-bold text-slate-500 uppercase tracking-wide">
-                    Aligned Curriculum
+                <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-5">
+                  <ShieldCheck className="h-5 w-5 text-violet-700" />
+                  <p className="mt-3 text-base font-bold text-[#0F1F38]">Zero Ads</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-600">
+                    No commercial trackers, social feeds, or in-app purchases.
                   </p>
                 </div>
               </div>
@@ -569,76 +488,26 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6. CALL TO ACTION BOTTOM BANNER */}
-      <section className="py-20 bg-navy text-white text-center relative overflow-hidden">
-        <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[35rem] w-[50rem] rounded-full bg-blue-500/10 blur-3xl" />
-
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 relative">
-          <p className="text-xs font-black uppercase tracking-[.25em] text-teal-300">
-            Cart2Class Learning Community
-          </p>
-
-          <h2 className="mt-4 text-4xl sm:text-6xl font-black tracking-tight">
-            Ready to Enter Your Portal?
-          </h2>
-
-          <p className="mt-4 text-lg text-slate-300 max-w-2xl mx-auto">
-            Select your authorized role to access student records, classroom missions, family audio, or retail store kiosks.
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/teacher"
-              className="rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold px-5 py-3 text-sm shadow-md transition"
-            >
-              Teacher Portal (/teacher)
-            </Link>
-            <Link
-              href="/parent"
-              className="rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-3 text-sm shadow-md transition"
-            >
-              Parent Portal (/parent)
-            </Link>
-            <Link
-              href="/store"
-              className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-3 text-sm shadow-md transition"
-            >
-              Store Kiosk (/store)
-            </Link>
-            <Link
-              href="/super-admin"
-              className="rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-3 text-sm shadow-md transition"
-            >
-              Super Admin (/super-admin)
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. FOOTER */}
-      <footer className="border-t border-slate-200 bg-white py-12 text-slate-600">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+      {/* FOOTER */}
+      <footer className="border-t border-slate-200 bg-white py-10 text-slate-600">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
-              <Image
-                src="/cart2class-logo.png"
-                width={38}
-                height={38}
-                alt="Cart2Class logo"
-                className="h-9 w-9 object-contain"
-              />
+              <span className="grid h-8 w-8 place-items-center overflow-hidden">
+                <BrandLogo width={32} height={32} className="h-8 w-8 object-contain" />
+              </span>
               <div>
-                <p className="text-base font-black text-navy">Cart2Class</p>
-                <p className="text-xs text-muted">A.L.M.A. Real-World Learning Portal</p>
+                <p className="text-sm font-bold text-[#0F1F38]"><BrandName /></p>
+                <p className="text-xs text-slate-500"><BrandOrganization /> Educational Program</p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm font-semibold">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-semibold text-slate-600">
               {publicLinks.map(([label, href]) => (
                 <Link
                   key={href}
                   href={href}
-                  className="transition hover:text-navy hover:underline"
+                  className="transition hover:text-[#0F1F38] hover:underline"
                 >
                   {label}
                 </Link>
@@ -646,8 +515,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="mt-8 border-t border-slate-100 pt-6 text-center text-xs text-muted">
-            © {new Date().getFullYear()} Cart2Class & A.L.M.A. All rights reserved. Built for student privacy, teacher empowerment, and community engagement.
+          <div className="mt-8 border-t border-slate-100 pt-6 text-xs text-slate-500">
+            © {new Date().getFullYear()} Cart2Class &amp; A.L.M.A. All rights reserved.
           </div>
         </div>
       </footer>

@@ -15,7 +15,7 @@ export const roleHome: Record<Role, `/${Role}`> = {
 };
 
 export const roleLoginUrls: Record<Role, string> = {
-  admin: "/super-admin",
+  admin: "/admin",
   teacher: "/teacher",
   parent: "/parent",
   store: "/store"

@@ -29,21 +29,33 @@ async function qrData(payload: string) {
   });
 }
 
+let cachedLogoKey: string | null = null;
 let cachedLogoDataUrl: string | null = null;
 async function loadLogoDataUrl(): Promise<string | null> {
+  let targetUrl = "/cart2class-logo-pdf.png";
   try {
     const settings = getPortalSettings();
     if (settings.logoUrl) {
-      return settings.logoUrl;
+      if (settings.logoUrl.startsWith("data:")) {
+        return settings.logoUrl;
+      }
+      targetUrl = settings.logoUrl;
     }
   } catch {}
-  if (cachedLogoDataUrl) return cachedLogoDataUrl;
+
+  if (cachedLogoKey === targetUrl && cachedLogoDataUrl) {
+    return cachedLogoDataUrl;
+  }
+
   try {
-    const res = await fetch("/cart2class-logo-pdf.png");
-    const blob = res.ok ? await res.blob() : await (await fetch("/cart2class-logo.png")).blob();
+    const res = await fetch(targetUrl, { cache: "no-store" });
+    const blob = res.ok
+      ? await res.blob()
+      : await (await fetch("/cart2class-logo.png", { cache: "no-store" })).blob();
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () => {
+        cachedLogoKey = targetUrl;
         cachedLogoDataUrl = reader.result as string;
         resolve(cachedLogoDataUrl);
       };
@@ -252,13 +264,71 @@ async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Bar
   return pdf;
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function printImage(image: string, code: IssuedCode, kind: string) {
-  const popup = window.open("", "_blank", "noopener,noreferrer");
-  if (!popup) return;
-  popup.document.write(
-    `<!DOCTYPE html><html><head><title>${code.label} - Cart2Class</title><style>@page{size:A4;margin:12mm}body{font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;text-align:center;background:#f8fafc;margin:0;padding:20px}.card{max-width:140mm;margin:20px auto;background:#fff;border:2px solid #cbd5e1;border-radius:20px;padding:28px 24px;box-shadow:0 4px 16px rgba(0,0,0,0.06)}.brand{font-size:12px;font-weight:900;letter-spacing:1px;color:#142b4a;text-transform:uppercase;margin-bottom:8px}.title{font-size:26px;font-weight:900;color:#142b4a;margin:0 0 4px}.sub{font-size:14px;color:#64748b;font-weight:600;margin:0 0 20px}.qr-pad{display:inline-block;background:#fff;border:2px solid #0f172a;border-radius:16px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}.code{display:block;width:${kind === "QR code" ? "68mm" : "120mm"};height:${kind === "QR code" ? "68mm" : "40mm"};margin:0 auto;object-fit:contain}.token{font-family:monospace;font-size:12px;font-weight:700;color:#334155;margin-top:16px;margin-bottom:4px}.valid{font-size:11px;color:#059669;font-weight:700}.instr{margin-top:20px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px;font-size:12px;color:#1e40af;line-height:1.4}</style></head><body><div class="card"><div class="brand">Cart2Class Learning Network</div><h1 class="title">${code.label}</h1><p class="sub">${code.subtitle}</p><div class="qr-pad"><img class="code" src="${image}"/></div><p class="token">TOKEN: ${code.reference || code.payload.slice(-12)}</p><p class="valid">● Active Authorized Cart2Class Credential</p><div class="instr">Point the Cart2Class Student Mobile App camera at this QR code to sign in instantly. Keep safe for grocery missions.</div></div><script>window.onload=()=>window.print()</script></body></html>`
+  const iframe = document.createElement("iframe");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  iframe.setAttribute("aria-hidden", "true");
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc || !iframe.contentWindow) {
+    iframe.remove();
+    return;
+  }
+
+  const label = escapeHtml(code.label);
+  const subtitle = escapeHtml(code.subtitle);
+  const token = escapeHtml(code.reference || code.payload.slice(-12));
+  const isQr = kind === "QR code";
+  const instruction = isQr
+    ? "Point the Cart2Class Student Mobile App camera at this QR code to sign in instantly. Keep safe for grocery missions."
+    : "Scan this product barcode in the grocery aisle during your Cart2Class learning mission.";
+
+  doc.open();
+  doc.write(
+    `<!DOCTYPE html><html><head><title>${label} - Cart2Class</title><style>@page{size:A4;margin:12mm}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;text-align:center;background:#fff;margin:0;padding:20px}.card{max-width:140mm;margin:16px auto;background:#fff;border:1.5px solid #cbd5e1;border-radius:20px;padding:28px 24px}.brand{font-size:11px;font-weight:800;letter-spacing:1.2px;color:#142b4a;text-transform:uppercase;margin-bottom:8px}.title{font-size:24px;font-weight:800;color:#0f1f38;margin:0 0 4px}.sub{font-size:13px;color:#64748b;font-weight:600;margin:0 0 20px}.qr-pad{display:inline-block;background:#fff;border:1.5px solid #cbd5e1;border-radius:16px;padding:12px}.code{display:block;width:${isQr ? "68mm" : "120mm"};height:${isQr ? "68mm" : "40mm"};margin:0 auto;object-fit:contain}.token{font-family:monospace;font-size:12px;font-weight:700;color:#334155;margin-top:16px;margin-bottom:4px}.valid{font-size:11px;color:#059669;font-weight:700}.instr{margin-top:18px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px;font-size:12px;color:#1e40af;line-height:1.45}</style></head><body><div class="card"><div class="brand">Cart2Class Learning Network</div><h1 class="title">${label}</h1><p class="sub">${subtitle}</p><div class="qr-pad"><img id="print-code-img" class="code" src="${image}"/></div><p class="token">TOKEN: ${token}</p><p class="valid">● Active Authorized Cart2Class Credential</p><div class="instr">${instruction}</div></div></body></html>`
   );
-  popup.document.close();
+  doc.close();
+
+  const cleanup = () => {
+    setTimeout(() => {
+      if (iframe.parentNode) iframe.remove();
+    }, 500);
+  };
+
+  const triggerPrint = () => {
+    const win = iframe.contentWindow;
+    if (!win) {
+      cleanup();
+      return;
+    }
+    win.addEventListener("afterprint", cleanup, { once: true });
+    win.focus();
+    win.print();
+    // Safety fallback cleanup in case afterprint doesn't fire in some browsers
+    setTimeout(cleanup, 60000);
+  };
+
+  const img = doc.getElementById("print-code-img") as HTMLImageElement | null;
+  if (img && !img.complete) {
+    img.onload = triggerPrint;
+    img.onerror = triggerPrint;
+  } else {
+    setTimeout(triggerPrint, 60);
+  }
 }
 
 export function InstantQrPreview({
@@ -417,16 +487,16 @@ export function QrExportButton({
           variant="secondary"
           className={
             compact
-              ? "h-8 px-2.5 text-xs font-bold text-navy hover:bg-blue-50 border shadow-xs inline-flex items-center gap-1.5"
-              : "h-9 px-3 text-xs font-bold text-navy hover:bg-blue-50 border shadow-xs inline-flex items-center gap-1.5"
+              ? "h-8 px-3 text-xs font-semibold text-[#0F1F38] hover:bg-slate-50 border border-slate-200/90 shadow-2xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              : "h-9 px-3.5 text-xs font-semibold text-[#0F1F38] hover:bg-slate-50 border border-slate-200/90 shadow-2xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           }
           onClick={issue}
           disabled={pending}
         >
-          {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" /> : <QrCode className="h-3.5 w-3.5 text-brand" />}
-          <span>{pending ? "Generating…" : "View QR Code"}</span>
+          {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-700 shrink-0" /> : <QrCode className="h-3.5 w-3.5 text-blue-700 shrink-0" />}
+          <span>{pending ? "Generating…" : "View QR"}</span>
         </Button>
-        {error && <span className="text-xs text-rose-600 font-bold">{error}</span>}
+        {error && <span className="text-xs text-rose-600 font-semibold">{error}</span>}
       </div>
     );
   }
@@ -440,37 +510,37 @@ export function QrExportButton({
           src={image}
           alt={`QR code for ${code.label}`}
           style={{ width: size, height: size }}
-          className="rounded-2xl bg-white p-2.5 border-2 border-slate-900 shadow-md object-contain"
+          className="rounded-2xl bg-white p-3 border border-slate-200/90 shadow-xs object-contain"
         />
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
           <Button
             type="button"
             variant="secondary"
-            className="h-7 px-2.5 text-[11px] font-bold text-navy hover:bg-blue-50 border shadow-xs inline-flex items-center"
+            className="h-8 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 border border-slate-200/90 inline-flex items-center whitespace-nowrap"
             onClick={() => download(image, `${filename}.png`)}
           >
-            <Download className="mr-1 h-3 w-3" />PNG
+            <Download className="mr-1 h-3.5 w-3.5 text-slate-500" />PNG
           </Button>
           <Button
             type="button"
             variant="secondary"
-            className="h-7 px-2.5 text-[11px] font-bold text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100 shadow-xs inline-flex items-center"
+            className="h-8 px-2.5 text-xs font-semibold text-rose-700 bg-rose-50/70 border border-rose-200/80 hover:bg-rose-50 inline-flex items-center whitespace-nowrap"
             onClick={async () => (await createPdf(image, code, "QR code")).save(`${filename}.pdf`)}
           >
-            <FileText className="mr-1 h-3 w-3 text-rose-600" />PDF Card
+            <FileText className="mr-1 h-3.5 w-3.5 text-rose-600" />PDF
           </Button>
           <Button
             type="button"
             variant="secondary"
-            className="h-7 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 border shadow-xs inline-flex items-center"
+            className="h-8 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 border border-slate-200/90 inline-flex items-center whitespace-nowrap"
             onClick={() => printImage(image, code, "QR code")}
           >
-            <Printer className="mr-1 h-3 w-3" />Print
+            <Printer className="mr-1 h-3.5 w-3.5 text-slate-500" />Print
           </Button>
           <Button
             type="button"
             variant="ghost"
-            className="h-7 px-2 text-[11px] font-bold text-brand hover:bg-blue-50"
+            className="h-8 w-8 p-0 text-slate-500 hover:bg-slate-100 hover:text-[#0F1F38]"
             onClick={issue}
             title="Regenerate QR"
           >

@@ -248,7 +248,7 @@ export function QrBarcodeManagementView({
           {filteredMissions.length > 0 && (
             <BulkQrSheetButton
               type="mission"
-              label="Bulk Mission QRs (PDF)"
+              label="Bulk Mission QRs"
               targets={filteredMissions.map((m) => ({
                 id: m.id,
                 label: m.title,
@@ -259,7 +259,7 @@ export function QrBarcodeManagementView({
           {role !== "store" && filteredStudents.length > 0 && (
             <BulkQrSheetButton
               type="student"
-              label="Student QR Cards (PDF)"
+              label="Student QR Cards"
               targets={filteredStudents.map((s) => ({
                 id: s.id,
                 label: s.name,
@@ -269,7 +269,7 @@ export function QrBarcodeManagementView({
           )}
           <Button
             onClick={() => setShowAddModal(true)}
-            className="bg-navy font-bold text-white hover:bg-navy/90 shadow-2xs"
+            className="bg-[#0F2440] font-semibold text-white hover:bg-slate-800 shadow-2xs"
           >
             <Plus className="mr-1.5 h-4 w-4" /> Add Product Barcode
           </Button>
@@ -492,33 +492,28 @@ export function QrBarcodeManagementView({
       )}
 
       {/* 3. Filter Tabs, Search & Usage Sorting */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        {/* Category Tabs */}
-        <div className="flex flex-wrap gap-2">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => setActiveTab("all")}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-              activeTab === "all" ? "bg-navy text-white shadow-2xs" : "bg-white border text-muted hover:text-ink"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+              activeTab === "all" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
             }`}
           >
-            <Layers className="h-3.5 w-3.5" /> All Codes ({totalCount})
+            <Layers className="h-3.5 w-3.5" /> All ({totalCount})
           </button>
           <button
             onClick={() => setActiveTab("products")}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-              activeTab === "products"
-                ? "bg-navy text-white shadow-2xs"
-                : "bg-white border text-muted hover:text-ink"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+              activeTab === "products" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
             }`}
           >
             <Barcode className="h-3.5 w-3.5" /> Product Barcodes ({filteredProducts.length})
           </button>
           <button
             onClick={() => setActiveTab("missions")}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-              activeTab === "missions"
-                ? "bg-navy text-white shadow-2xs"
-                : "bg-white border text-muted hover:text-ink"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+              activeTab === "missions" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
             }`}
           >
             <QrCode className="h-3.5 w-3.5" /> Mission QRs ({filteredMissions.length})
@@ -526,36 +521,40 @@ export function QrBarcodeManagementView({
           {role !== "store" && (
             <button
               onClick={() => setActiveTab("students")}
-              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                activeTab === "students"
-                  ? "bg-navy text-white shadow-2xs"
-                  : "bg-white border text-muted hover:text-ink"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+                activeTab === "students" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
               }`}
             >
-              <School className="h-3.5 w-3.5" /> Student QR Cards ({filteredStudents.length})
+              <School className="h-3.5 w-3.5" /> Student Cards ({filteredStudents.length})
             </button>
           )}
           <button
             onClick={() => setActiveTab("stores")}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-              activeTab === "stores"
-                ? "bg-navy text-white shadow-2xs"
-                : "bg-white border text-muted hover:text-ink"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+              activeTab === "stores" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
             }`}
           >
-            <Building2 className="h-3.5 w-3.5" /> Store Check-in QRs ({filteredStores.length})
+            <Building2 className="h-3.5 w-3.5" /> Store QRs ({filteredStores.length})
           </button>
         </div>
 
-        {/* Search, Usage Filter & Sorting */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Usage Filter Dropdown */}
-          <div className="flex items-center rounded-xl border bg-white px-2.5 py-1 text-xs font-bold text-slate-700">
-            <Filter className="mr-1.5 h-3.5 w-3.5 text-muted" />
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search code, product, student, or store..."
+              className="h-9 w-full rounded-lg border border-slate-200 bg-[#FAFBFD] pl-9 pr-3 text-xs placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700">
+            <Filter className="mr-1.5 h-3.5 w-3.5 text-slate-400" />
             <select
               value={usageFilter}
               onChange={(e) => setUsageFilter(e.target.value as any)}
-              className="bg-transparent text-xs font-bold focus:outline-none"
+              className="bg-transparent text-xs font-semibold focus:outline-none"
             >
               <option value="all">All Usages</option>
               <option value="used">Used Only (&gt;0 scans)</option>
@@ -563,35 +562,23 @@ export function QrBarcodeManagementView({
             </select>
           </div>
 
-          {/* Sort By Dropdown */}
-          <div className="flex items-center rounded-xl border bg-white px-2.5 py-1 text-xs font-bold text-slate-700">
-            <ArrowUpDown className="mr-1.5 h-3.5 w-3.5 text-muted" />
+          <div className="flex items-center h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700">
+            <ArrowUpDown className="mr-1.5 h-3.5 w-3.5 text-slate-400" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="bg-transparent text-xs font-bold focus:outline-none"
+              className="bg-transparent text-xs font-semibold focus:outline-none"
             >
               <option value="most_used">Most Scans First</option>
               <option value="recent">Recently Scanned</option>
               <option value="alpha">Alphabetical (A-Z)</option>
             </select>
           </div>
-
-          {/* Search Input */}
-          <div className="relative min-w-[200px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search code or barcode..."
-              className="h-9 w-full rounded-xl border bg-white pl-9 pr-3 text-xs placeholder:text-muted focus:outline-brand"
-            />
-          </div>
         </div>
       </div>
 
       {/* 4. Grid of Codes with Usage Counters */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {/* 1. PRODUCT BARCODES */}
         {(activeTab === "all" || activeTab === "products") &&
           filteredProducts.map((p) => {
@@ -600,38 +587,35 @@ export function QrBarcodeManagementView({
             return (
               <article
                 key={`prod-${p.id || p.barcode}`}
-                className="panel p-5 bg-white border flex flex-col justify-between hover:shadow-sm transition"
+                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-col justify-between hover:border-slate-300 transition"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wide">
-                        Product Barcode (Code128)
+                      <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider">
+                        Product Barcode
                       </span>
-                      <h3 className="font-extrabold text-base capitalize text-ink mt-0.5 truncate">{p.name}</h3>
-                      <p className="text-xs text-muted mt-0.5 truncate">
+                      <h3 className="font-bold text-[15px] capitalize text-[#0F1F38] mt-0.5 leading-snug">{p.name}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5 truncate">
                         {p.category ?? "Produce"} · ${((p.price ?? 100) / (p.price && p.price > 20 ? 100 : 1)).toFixed(2)} · {p.package_size ?? "1 each"}
                       </p>
                     </div>
 
-                    {/* Prominent Usage Counter Badge */}
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0">
                       {count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 border border-emerald-300 px-3 py-1 text-xs font-black text-emerald-800 shadow-2xs shrink-0">
-                          <Flame className="h-3.5 w-3.5 text-emerald-600 animate-pulse shrink-0" />
-                          <span>{count} {count === 1 ? "Scan" : "Scans"}</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 ring-1 ring-emerald-200/80 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                          <Flame className="h-3 w-3 text-emerald-600 shrink-0" />
+                          {count} {count === 1 ? "Scan" : "Scans"}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-bold text-slate-500 shrink-0">
-                          <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span>0 Scans</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
+                          0 Scans
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Scannable Barcode */}
-                  <div className="mt-3">
+                  <div className="mt-3.5">
                     <BarcodeExportButton
                       value={p.barcode}
                       label={p.name}
@@ -641,18 +625,16 @@ export function QrBarcodeManagementView({
                     />
                   </div>
 
-                  {/* Activity Indicator */}
-                  <div className="mt-3 flex items-center justify-between text-[11px] text-muted border-t border-slate-100 pt-2">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      Last used: {formatRelativeTime(p.last_used_at)}
+                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
+                    <span className="flex items-center gap-1 truncate">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      {formatRelativeTime(p.last_used_at)}
                     </span>
                     <button
                       type="button"
                       disabled={isPending || isScanning}
                       onClick={() => handleTestScan("product", p.barcode, p.name)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold text-brand bg-blue-50 hover:bg-blue-100 transition"
-                      title="Simulate scanning this product barcode to test the live usage counter"
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition whitespace-nowrap shrink-0"
                     >
                       {isScanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
                       Test Scan +1
@@ -660,19 +642,18 @@ export function QrBarcodeManagementView({
                   </div>
                 </div>
 
-                {/* Footer Actions & Delete */}
-                <div className="flex items-center justify-between pt-3 mt-3 border-t">
-                  <span className="text-[11px] font-mono font-bold text-slate-500">
+                <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
+                  <span className="text-[11px] font-mono font-semibold text-slate-400">
                     {p.barcode}
                   </span>
-                  <Button
-                    variant="ghost"
+                  <button
+                    type="button"
                     disabled={isPending}
                     onClick={() => handleDeleteBarcode(p.barcode, p.mission_product_id, p.id, p.name)}
-                    className="h-7 px-2 text-rose-600 hover:bg-rose-50 text-xs font-bold"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition whitespace-nowrap"
                   >
-                    <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete Barcode
-                  </Button>
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </button>
                 </div>
               </article>
             );
@@ -686,37 +667,34 @@ export function QrBarcodeManagementView({
             return (
               <article
                 key={`mis-${m.id}`}
-                className="panel p-5 bg-white border flex flex-col justify-between hover:shadow-sm transition"
+                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-col justify-between hover:border-slate-300 transition"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-brand uppercase tracking-wide">
-                        Mission QR Launcher
+                      <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
+                        Mission QR
                       </span>
-                      <h3 className="font-extrabold text-base text-ink mt-0.5 truncate">{m.title}</h3>
-                      <p className="text-xs text-muted mt-0.5 truncate">
+                      <h3 className="font-bold text-[15px] text-[#0F1F38] mt-0.5 leading-snug">{m.title}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
                         Mission #{m.number} · v{m.version} · {m.minutes} mins
                       </p>
                     </div>
 
-                    {/* Usage Counter Badge */}
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0">
                       {count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-blue-50 border border-blue-300 px-3 py-1 text-xs font-black text-blue-800 shadow-2xs shrink-0">
-                          <Flame className="h-3.5 w-3.5 text-blue-600 animate-pulse shrink-0" />
-                          <span>{count} {count === 1 ? "Launch" : "Launches"}</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-blue-50 ring-1 ring-blue-200/80 px-2.5 py-0.5 text-xs font-bold text-blue-800">
+                          <Flame className="h-3 w-3 text-blue-600 shrink-0" />
+                          {count} {count === 1 ? "Launch" : "Launches"}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-500 shrink-0">
-                          <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span>0 Launches</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
+                          0 Launches
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Scannable QR */}
                   <div className="mt-4">
                     <QrExportButton
                       type="mission"
@@ -728,18 +706,16 @@ export function QrBarcodeManagementView({
                     />
                   </div>
 
-                  {/* Activity Indicator */}
-                  <div className="mt-3 flex items-center justify-between text-[11px] text-muted border-t border-slate-100 pt-2">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      Last used: {formatRelativeTime(m.last_used_at)}
+                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
+                    <span className="flex items-center gap-1 truncate">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      {formatRelativeTime(m.last_used_at)}
                     </span>
                     <button
                       type="button"
                       disabled={isPending || isScanning}
                       onClick={() => handleTestScan("mission", m.id, m.title)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold text-brand bg-blue-50 hover:bg-blue-100 transition"
-                      title="Simulate scanning this mission launcher QR code to test the counter"
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition whitespace-nowrap shrink-0"
                     >
                       {isScanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
                       Test Launch +1
@@ -747,8 +723,8 @@ export function QrBarcodeManagementView({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mt-3 border-t text-xs">
-                  <span className="font-bold text-slate-500">Mission Status:</span>
+                <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
+                  <span className="font-semibold text-slate-500">Status</span>
                   <Badge tone={m.status === "published" ? "green" : "amber"}>{m.status}</Badge>
                 </div>
               </article>
@@ -764,37 +740,34 @@ export function QrBarcodeManagementView({
             return (
               <article
                 key={`stu-${s.id}`}
-                className="panel p-5 bg-white border flex flex-col justify-between hover:shadow-sm transition"
+                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-col justify-between hover:border-slate-300 transition"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-indigo-700 uppercase tracking-wide">
-                        Student Login QR Card
+                      <span className="text-[11px] font-bold text-violet-700 uppercase tracking-wider">
+                        Student QR Card
                       </span>
-                      <h3 className="font-extrabold text-base text-ink mt-0.5 truncate">{s.name}</h3>
-                      <p className="text-xs text-muted mt-0.5 truncate">
+                      <h3 className="font-bold text-[15px] text-[#0F1F38] mt-0.5 leading-snug">{s.name}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
                         {s.room} · Grade {s.grade}
                       </p>
                     </div>
 
-                    {/* Usage Counter Badge */}
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0">
                       {count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-purple-50 border border-purple-300 px-3 py-1 text-xs font-black text-purple-800 shadow-2xs shrink-0">
-                          <Flame className="h-3.5 w-3.5 text-purple-600 animate-pulse shrink-0" />
-                          <span>{count} {count === 1 ? "Login" : "Logins"}</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-violet-50 ring-1 ring-violet-200/80 px-2.5 py-0.5 text-xs font-bold text-violet-800">
+                          <Flame className="h-3 w-3 text-violet-600 shrink-0" />
+                          {count} {count === 1 ? "Login" : "Logins"}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-bold text-slate-500 shrink-0">
-                          <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span>0 Logins</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
+                          0 Logins
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Scannable Student QR */}
                   <div className="mt-4">
                     <QrExportButton
                       compact
@@ -807,18 +780,16 @@ export function QrBarcodeManagementView({
                     />
                   </div>
 
-                  {/* Activity Indicator */}
-                  <div className="mt-3 flex items-center justify-between text-[11px] text-muted border-t border-slate-100 pt-2">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      Last used: {formatRelativeTime(s.last_used_at)}
+                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
+                    <span className="flex items-center gap-1 truncate">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      {formatRelativeTime(s.last_used_at)}
                     </span>
                     <button
                       type="button"
                       disabled={isPending || isScanning}
                       onClick={() => handleTestScan("student", s.id, s.name)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 transition"
-                      title="Simulate scanning this student QR card to test login counter"
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 transition whitespace-nowrap shrink-0"
                     >
                       {isScanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
                       Test Login +1
@@ -826,8 +797,8 @@ export function QrBarcodeManagementView({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mt-3 border-t text-xs">
-                  <span className="font-bold text-slate-500">Card Status:</span>
+                <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
+                  <span className="font-semibold text-slate-500">Status</span>
                   <Badge tone={s.active ? "green" : "slate"}>{s.active ? "Active" : "Inactive"}</Badge>
                 </div>
               </article>
@@ -842,35 +813,32 @@ export function QrBarcodeManagementView({
             return (
               <article
                 key={`store-${st.id}`}
-                className="panel p-5 bg-white border flex flex-col justify-between hover:shadow-sm transition"
+                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-col justify-between hover:border-slate-300 transition"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wide">
-                        Store Check-in QR
+                      <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">
+                        Store Check-In QR
                       </span>
-                      <h3 className="font-extrabold text-base text-ink mt-0.5 truncate">{st.name}</h3>
-                      <p className="text-xs text-muted mt-0.5 truncate">Store entrance & geofence trigger</p>
+                      <h3 className="font-bold text-[15px] text-[#0F1F38] mt-0.5 leading-snug">{st.name}</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">Store entrance sign</p>
                     </div>
 
-                    {/* Usage Counter Badge */}
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0">
                       {count > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-xs font-black text-amber-800 shadow-2xs shrink-0">
-                          <Flame className="h-3.5 w-3.5 text-amber-600 animate-pulse shrink-0" />
-                          <span>{count} {count === 1 ? "Check-in" : "Check-ins"}</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 ring-1 ring-amber-200/80 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                          <Flame className="h-3 w-3 text-amber-600 shrink-0" />
+                          {count} {count === 1 ? "Check-in" : "Check-ins"}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-bold text-slate-500 shrink-0">
-                          <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span>0 Check-ins</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
+                          0 Check-ins
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Scannable Store QR */}
                   <div className="mt-4">
                     <QrExportButton
                       compact
@@ -883,18 +851,16 @@ export function QrBarcodeManagementView({
                     />
                   </div>
 
-                  {/* Activity Indicator */}
-                  <div className="mt-3 flex items-center justify-between text-[11px] text-muted border-t border-slate-100 pt-2">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      Last used: {formatRelativeTime(st.last_used_at)}
+                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
+                    <span className="flex items-center gap-1 truncate">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      {formatRelativeTime(st.last_used_at)}
                     </span>
                     <button
                       type="button"
                       disabled={isPending || isScanning}
                       onClick={() => handleTestScan("store", st.id, st.name)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 transition"
-                      title="Simulate scanning this store entrance QR code to test check-in counter"
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 transition whitespace-nowrap shrink-0"
                     >
                       {isScanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
                       Test Check-in +1
@@ -902,8 +868,8 @@ export function QrBarcodeManagementView({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mt-3 border-t text-xs">
-                  <span className="font-bold text-slate-500">Kiosk Status:</span>
+                <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
+                  <span className="font-semibold text-slate-500">Status</span>
                   <Badge tone={st.active ? "green" : "slate"}>{st.active ? "Active" : "Inactive"}</Badge>
                 </div>
               </article>
