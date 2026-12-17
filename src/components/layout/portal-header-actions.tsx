@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -98,6 +98,29 @@ const sectionTitles: Record<string, string> = {
   notifications: "Notifications",
 };
 
+interface FeedItem {
+  id: string;
+  title: string;
+  body: string;
+  notification_type: string;
+  target_label: string;
+  sender_name: string | null;
+  sender_role: string;
+  created_at: string;
+}
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
 export function PortalHeaderActions({
   role,
   profile,
@@ -116,10 +139,63 @@ export function PortalHeaderActions({
   const [fileError, setFileError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [feedLoading, setFeedLoading] = useState(true);
+  const [lastSeen, setLastSeen] = useState<number>(0);
+
+  const seenKey = `cart2class_notif_seen_${profile.id}`;
+
+  const loadFeed = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notifications/feed", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { items?: FeedItem[] };
+      setFeed(data.items ?? []);
+    } catch {
+      // offline-safe
+    } finally {
+      setFeedLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    try {
+      setLastSeen(Number(localStorage.getItem(seenKey)) || 0);
+    } catch {
+      // ignore
+    }
+  }, [seenKey]);
+
+  useEffect(() => {
+    loadFeed();
+    const timer = setInterval(loadFeed, 60000);
+    const onFocus = () => loadFeed();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [loadFeed]);
+
+  const unreadCount = feed.filter(
+    (n) => new Date(n.created_at).getTime() > lastSeen
+  ).length;
+
+  const markAllRead = () => {
+    const now = Date.now();
+    setLastSeen(now);
+    try {
+      localStorage.setItem(seenKey, String(now));
+    } catch {
+      // ignore
+    }
+  };
+
+  const openNotifications = () => {
+    setShowNotificationModal(true);
+    loadFeed();
+  };
 
   useEffect(() => {
     setDisplayName(profile.display_name);
@@ -206,11 +282,15 @@ export function PortalHeaderActions({
         <button
           type="button"
           aria-label="Notifications"
-          onClick={() => setShowNotificationModal(true)}
+          onClick={openNotifications}
           className="relative grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200/90 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-[#0F1F38] focus:outline-none"
         >
           <Bell className="h-4 w-4" />
-          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-amber-500" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
         </button>
 
         {/* Clean Profile Chip */}
@@ -253,30 +333,113 @@ export function PortalHeaderActions({
       {mounted &&
         showNotificationModal &&
         createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-            <div className="relative z-[10000] max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-7 text-center space-y-4 my-auto">
-              <div className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200/80">
-                <Bell className="h-6 w-6" />
+          <div
+            className="fixed inset-0 z-[9999] flex items-start justify-end bg-slate-900/30 p-3 sm:p-4 sm:pt-[68px]"
+            onClick={() => setShowNotificationModal(false)}
+          >
+            <div
+              className="relative z-[10000] flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                <div>
+                  <h2 className="text-sm font-bold text-[#0F1F38]">Notifications</h2>
+                  <p className="text-[11px] text-slate-500">
+                    {unreadCount > 0 ? `${unreadCount} new` : "You're all caught up"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Close notifications"
+                    onClick={() => setShowNotificationModal(false)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
-              <div>
-                <h2 className="text-lg font-bold text-[#0F1F38]">
-                  Notifications Coming Soon
-                </h2>
-                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-                  You&apos;re all caught up! Real-time alerts for store check-ins,
-                  mission submissions, and class star rewards will appear here.
-                </p>
+              <div className="flex-1 overflow-y-auto">
+                {feedLoading ? (
+                  <p className="px-5 py-10 text-center text-xs text-slate-400">
+                    Loading notifications...
+                  </p>
+                ) : feed.length === 0 ? (
+                  <div className="px-5 py-12 text-center">
+                    <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-600">
+                      <Bell className="h-5 w-5" />
+                    </div>
+                    <p className="mt-3 text-sm font-semibold text-[#0F1F38]">
+                      No notifications yet
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Announcements and lesson reminders will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {feed.map((item) => {
+                      const isNew = new Date(item.created_at).getTime() > lastSeen;
+                      return (
+                        <li
+                          key={item.id}
+                          className={`flex gap-3 px-5 py-3.5 ${isNew ? "bg-blue-50/40" : ""}`}
+                        >
+                          <span
+                            className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
+                              item.notification_type === "lesson_reminder"
+                                ? "bg-amber-50 text-amber-600"
+                                : item.notification_type === "mission_assigned"
+                                  ? "bg-emerald-50 text-emerald-600"
+                                  : "bg-blue-50 text-blue-600"
+                            }`}
+                          >
+                            <Bell className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-[13px] font-bold leading-snug text-[#0F1F38]">
+                                {item.title}
+                              </p>
+                              {isNew && (
+                                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-600" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                              {item.body}
+                            </p>
+                            <p className="mt-1 text-[11px] text-slate-400">
+                              {item.sender_name || "Cart2Class"} · {timeAgo(item.created_at)}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
 
-              <div className="pt-1">
-                <Button
-                  onClick={() => setShowNotificationModal(false)}
-                  className="w-full bg-[#0F2440] hover:bg-slate-800 text-white font-semibold py-2.5 rounded-xl"
-                >
-                  Got it
-                </Button>
-              </div>
+              {(role === "admin" || role === "teacher") && (
+                <div className="border-t border-slate-100 bg-[#FAFBFD] p-3">
+                  <Link
+                    href={`/${role}/notifications`}
+                    onClick={() => setShowNotificationModal(false)}
+                    className="flex h-9 w-full items-center justify-center rounded-lg bg-[#0F2440] text-xs font-semibold text-white transition hover:bg-slate-800"
+                  >
+                    Send or manage notifications
+                  </Link>
+                </div>
+              )}
             </div>
           </div>,
           document.body
