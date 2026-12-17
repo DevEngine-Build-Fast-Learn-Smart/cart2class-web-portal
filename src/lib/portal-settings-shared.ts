@@ -1,3 +1,95 @@
+export type AppVoiceProfileId =
+  | "sweet_guide"
+  | "cheerful_buddy"
+  | "calm_teacher"
+  | "friendly_coach"
+  | "playful_spark";
+
+export interface CustomMusicTrack {
+  id: string;
+  name: string;
+  url: string;
+  storagePath: string;
+  createdAt: string;
+}
+
+export const BUILT_IN_VOICE_PROFILES: ReadonlyArray<{
+  id: AppVoiceProfileId;
+  name: string;
+  description: string;
+  gender: "female" | "male";
+  defaultRate: number;
+  defaultPitch: number;
+}> = [
+  {
+    id: "sweet_guide",
+    name: "Warm Storyteller",
+    description: "Clear, gentle female voice (default for K–2 reading)",
+    gender: "female",
+    defaultRate: 0.44,
+    defaultPitch: 1.12,
+  },
+  {
+    id: "cheerful_buddy",
+    name: "Cheerful Explorer",
+    description: "Upbeat, energetic female guide for grocery missions",
+    gender: "female",
+    defaultRate: 0.5,
+    defaultPitch: 1.22,
+  },
+  {
+    id: "calm_teacher",
+    name: "Calm Classroom Teacher",
+    description: "Slow, steady pronunciation ideal for early phonics",
+    gender: "female",
+    defaultRate: 0.38,
+    defaultPitch: 1.02,
+  },
+  {
+    id: "friendly_coach",
+    name: "Friendly Coach",
+    description: "Warm, encouraging male voice for math & aisle challenges",
+    gender: "male",
+    defaultRate: 0.45,
+    defaultPitch: 0.98,
+  },
+  {
+    id: "playful_spark",
+    name: "Playful Spark",
+    description: "Bright, lively kid-friendly companion voice",
+    gender: "female",
+    defaultRate: 0.48,
+    defaultPitch: 1.28,
+  },
+];
+
+export const BUILT_IN_MUSIC_TRACKS: ReadonlyArray<{
+  id: string;
+  name: string;
+  description: string;
+}> = [
+  {
+    id: "garden",
+    name: "Sunny Garden",
+    description: "Soft, cheerful daytime loop (bundled offline)",
+  },
+  {
+    id: "meadow",
+    name: "Gentle Meadow",
+    description: "Warm acoustic kalimba arpeggio (bundled offline)",
+  },
+  {
+    id: "cloud",
+    name: "Dreamy Clouds",
+    description: "Calm music-box pad for focused reading (bundled offline)",
+  },
+  {
+    id: "market",
+    name: "Happy Market",
+    description: "Playful upbeat xylophone grocery groove (bundled offline)",
+  },
+];
+
 export interface PortalSettings {
   // Dynamic Branding
   logoUrl: string; // custom logo URL (Supabase Storage URL, external URL, or "" for default)
@@ -31,6 +123,18 @@ export interface PortalSettings {
   // Store Rules
   storeCheckinFrequency: "weekly" | "monthly" | "manual";
   maxStarsPerVisit: number;
+
+  // Mobile App Voice-Over & Background Music
+  appVoiceEnabled: boolean;
+  appVoiceProfile: AppVoiceProfileId;
+  appVoiceRate: number;
+  appVoicePitch: number;
+  appVoiceVolume: number;
+  appMusicEnabled: boolean;
+  appMusicVolume: number;
+  appActiveMusicId: string;
+  appCustomMusicTracks: CustomMusicTrack[];
+  appAllowUserAudioSwitch: boolean;
 }
 
 export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
@@ -63,6 +167,17 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
 
   storeCheckinFrequency: "monthly",
   maxStarsPerVisit: 5,
+
+  appVoiceEnabled: true,
+  appVoiceProfile: "sweet_guide",
+  appVoiceRate: 0.44,
+  appVoicePitch: 1.12,
+  appVoiceVolume: 0.8,
+  appMusicEnabled: false,
+  appMusicVolume: 0.2,
+  appActiveMusicId: "garden",
+  appCustomMusicTracks: [],
+  appAllowUserAudioSwitch: true,
 };
 
 export function mergePortalSettings(
@@ -71,10 +186,14 @@ export function mergePortalSettings(
   if (!raw || typeof raw !== "object") {
     return { ...DEFAULT_PORTAL_SETTINGS };
   }
-  return {
+  const merged = {
     ...DEFAULT_PORTAL_SETTINGS,
     ...(raw as Partial<PortalSettings>),
   };
+  if (!Array.isArray(merged.appCustomMusicTracks)) {
+    merged.appCustomMusicTracks = [];
+  }
+  return merged;
 }
 
 /**

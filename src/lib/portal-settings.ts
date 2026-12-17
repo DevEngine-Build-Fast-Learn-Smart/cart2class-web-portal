@@ -147,6 +147,47 @@ export async function uploadPortalAsset(
   return broadcast(data.settings);
 }
 
+export async function uploadMusicTrack(
+  file: File,
+  trackName?: string,
+  makeActive = true
+): Promise<PortalSettings> {
+  const form = new FormData();
+  form.append("assetType", "music");
+  form.append("file", file);
+  if (trackName?.trim()) form.append("trackName", trackName.trim());
+  form.append("makeActive", makeActive ? "true" : "false");
+
+  const res = await fetch("/api/portal-settings", {
+    method: "POST",
+    cache: "no-store",
+    body: form,
+  });
+
+  const data = (await res.json()) as { settings?: PortalSettings; error?: string };
+  if (!res.ok || !data.settings) {
+    throw new Error(data.error || "Failed to upload music track.");
+  }
+
+  return broadcast(data.settings);
+}
+
+export async function removeMusicTrack(trackId: string): Promise<PortalSettings> {
+  const res = await fetch("/api/portal-settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({ removeMusicTrackId: trackId }),
+  });
+
+  const data = (await res.json()) as { settings?: PortalSettings; error?: string };
+  if (!res.ok || !data.settings) {
+    throw new Error(data.error || "Failed to remove music track.");
+  }
+
+  return broadcast(data.settings);
+}
+
 export async function removePortalAsset(
   assetType: "logo" | "favicon"
 ): Promise<PortalSettings> {
@@ -210,6 +251,8 @@ export function usePortalSettings() {
     saveSettings: savePortalSettings,
     uploadAsset: uploadPortalAsset,
     removeAsset: removePortalAsset,
+    uploadMusic: uploadMusicTrack,
+    removeMusic: removeMusicTrack,
     resetSettings: resetPortalSettings,
   };
 }

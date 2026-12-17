@@ -14,8 +14,10 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const BRANDING_BUCKET = "portal-branding";
+const AUDIO_BUCKET = "app-audio";
 const MAX_LOGO_BYTES = 5 * 1024 * 1024; // 5MB
 const MAX_FAVICON_BYTES = 2 * 1024 * 1024; // 2MB
+const MAX_AUDIO_BYTES = 15 * 1024 * 1024; // 15MB
 
 const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/png": "png",
@@ -24,6 +26,18 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/svg+xml": "svg",
   "image/x-icon": "ico",
   "image/vnd.microsoft.icon": "ico",
+};
+
+const ALLOWED_AUDIO_EXT: Record<string, string> = {
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/wave": "wav",
+  "audio/mp4": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/aac": "aac",
+  "audio/ogg": "ogg",
 };
 
 const NO_CACHE_HEADERS = {
@@ -83,9 +97,107 @@ export async function POST(request: Request) {
       const assetType = String(form.get("assetType") || "").trim();
       const file = form.get("file");
 
+      if (assetType === "music") {
+        if (!(file instanceof File) || file.size === 0) {
+          return NextResponse.json(
+            { error: "Please select an audio file to upload." },
+            { status: 400, headers: NO_CACHE_HEADERS }
+          );
+        }
+        if (file.size > MAX_AUDIO_BYTES) {
+          return NextResponse.json(
+            { error: "Audio file exceeds 15MB limit." },
+            { status: 400, headers: NO_CACHE_HEADERS }
+          );
+        }
+        const lowerName = file.name.toLowerCase();
+        const ext =
+          ALLOWED_AUDIO_EXT[file.type] ||
+          (lowerName.endsWith(".mp3")
+            ? "mp3"
+            : lowerName.endsWith(".wav")
+              ? "wav"
+              : lowerName.endsWith(".m4a")
+                ? "m4a"
+                : lowerName.endsWith(".ogg")
+                  ? "ogg"
+                  : "");
+        if (!ext) {
+          return NextResponse.json(
+            { error: "Unsupported audio format. Use MP3, WAV, M4A, or OGG." },
+            { status: 400, headers: NO_CACHE_HEADERS }
+          );
+        }
+
+        const trackId = `custom-${version}`;
+        const storagePath = `music-${version}.${ext}`;
+        const rawLabel = String(form.get("trackName") || "").trim();
+        const fallbackLabel = file.name.replace(/\.[^/.]+$/, "").trim() || "Custom Track";
+        const trackName = (rawLabel || fallbackLabel).slice(0, 60);
+        const makeActive = String(form.get("makeActive") || "true") === "true";
+
+        const buffer = Buffer.from(await file.arrayBuffer());
+        const { error: uploadError } = await admin.storage
+          .from(AUDIO_BUCKET)
+          .upload(storagePath, buffer, {
+            contentType: file.type || (ext === "wav" ? "audio/wav" : "audio/mpeg"),
+            cacheControl: "0",
+            upsert: false,
+          });
+
+        if (uploadError) {
+          return NextResponse.json(
+            { error: `Audio upload failed: ${uploadError.message}` },
+            { status: 500, headers: NO_CACHE_HEADERS }
+          );
+        }
+
+        const { data: publicUrlData } = admin.storage
+          .from(AUDIO_BUCKET)
+          .getPublicUrl(storagePath);
+
+        const nextTracks = [
+          ...current.appCustomMusicTracks,
+          {
+            id: trackId,
+            name: trackName,
+            url: withCacheBust(publicUrlData.publicUrl, version),
+            storagePath,
+            createdAt: new Date().toISOString(),
+          },
+        ];
+
+        const updated: PortalSettings = mergePortalSettings({
+          ...current,
+          brandingVersion: version,
+          appCustomMusicTracks: nextTracks,
+          appActiveMusicId: makeActive ? trackId : current.appActiveMusicId,
+        });
+
+        const { error: dbError } = await admin.from("portal_settings").upsert(
+          {
+            id: "default",
+            settings: updated,
+            updated_by: user.id,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        );
+
+        if (dbError) {
+          return NextResponse.json(
+            { error: `Failed to save music track: ${dbError.message}` },
+            { status: 500, headers: NO_CACHE_HEADERS }
+          );
+        }
+
+        revalidatePath("/", "layout");
+        return NextResponse.json({ settings: updated }, { headers: NO_CACHE_HEADERS });
+      }
+
       if (assetType !== "logo" && assetType !== "favicon") {
         return NextResponse.json(
-          { error: "Invalid assetType. Expected 'logo' or 'favicon'." },
+          { error: "Invalid assetType. Expected 'logo', 'favicon', or 'music'." },
           { status: 400, headers: NO_CACHE_HEADERS }
         );
       }
@@ -193,8 +305,52 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       reset?: boolean;
       removeAsset?: "logo" | "favicon";
+      removeMusicTrackId?: string;
       settings?: Partial<PortalSettings>;
     };
+
+    if (body.removeMusicTrackId) {
+      const target = current.appCustomMusicTracks.find(
+        (t) => t.id === body.removeMusicTrackId
+      );
+      if (target?.storagePath) {
+        await admin.storage.from(AUDIO_BUCKET).remove([target.storagePath]).catch(() => {});
+      }
+      const remaining = current.appCustomMusicTracks.filter(
+        (t) => t.id !== body.removeMusicTrackId
+      );
+      const nextActive =
+        current.appActiveMusicId === body.removeMusicTrackId
+          ? "garden"
+          : current.appActiveMusicId;
+
+      const updated: PortalSettings = mergePortalSettings({
+        ...current,
+        brandingVersion: version,
+        appCustomMusicTracks: remaining,
+        appActiveMusicId: nextActive,
+      });
+
+      const { error: dbError } = await admin.from("portal_settings").upsert(
+        {
+          id: "default",
+          settings: updated,
+          updated_by: user.id,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+
+      if (dbError) {
+        return NextResponse.json(
+          { error: `Failed to remove track: ${dbError.message}` },
+          { status: 500, headers: NO_CACHE_HEADERS }
+        );
+      }
+
+      revalidatePath("/", "layout");
+      return NextResponse.json({ settings: updated }, { headers: NO_CACHE_HEADERS });
+    }
 
     if (body.reset) {
       const toDelete = [current.logoStoragePath, current.faviconStoragePath].filter(

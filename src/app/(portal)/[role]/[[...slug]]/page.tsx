@@ -11,6 +11,7 @@ import { AdminSectionView } from "@/features/dashboard/admin-section-view";
 import { AdminManagementView } from "@/features/dashboard/admin-management-view";
 import { AdminReportsView } from "@/features/dashboard/admin-reports-view";
 import { AdminSettingsView } from "@/features/dashboard/admin-settings-view";
+import { PushNotificationsView } from "@/features/dashboard/push-notifications-view";
 import { StoreCheckinView } from "@/features/dashboard/store-checkin-view";
 import { AdminLegalView } from "@/features/legal/admin-legal-view";
 import { RoleSectionView } from "@/features/dashboard/role-section-view";
@@ -612,6 +613,8 @@ export default async function PortalPage({
         .select("*")
         .order("name");
       content = <AdminSettingsView organizations={orgs ?? []} />;
+    } else if (currentSlug === "notifications") {
+      content = <PushNotificationsView role="admin" />;
     } else if (
       ["legal", "deletion-requests", "audit-logs"].includes(currentSlug)
     ) {
@@ -953,7 +956,9 @@ export default async function PortalPage({
       );
     }
   } else if (role === "teacher") {
-    if (currentSlug === "library") {
+    if (currentSlug === "notifications") {
+      content = <PushNotificationsView role="teacher" />;
+    } else if (currentSlug === "library") {
       // Auto-synchronize any published missions whose sharing status was pending
       await supabase
         .from("missions")

@@ -46,6 +46,7 @@ const navGroups: Record<Role, NavigationGroup[]> = {
         { name: "Classes", href: "/teacher/classes", icon: School },
         { name: "Students & QR cards", href: "/teacher/students", icon: QrCode },
         { name: "Reading reviews", href: "/teacher/recordings", icon: BookOpenCheck },
+        { name: "Push notifications", href: "/teacher/notifications", icon: Bell },
       ],
     },
     {
@@ -104,6 +105,7 @@ const navGroups: Record<Role, NavigationGroup[]> = {
         { name: "Legal & policies", href: "/admin/legal", icon: ShieldCheck },
         { name: "Deletion requests", href: "/admin/deletion-requests", icon: Trash2 },
         { name: "Audit logs", href: "/admin/audit-logs", icon: LineChart },
+        { name: "Push notifications", href: "/admin/notifications", icon: Bell },
         { name: "Settings", href: "/admin/settings", icon: Settings },
       ],
     },
