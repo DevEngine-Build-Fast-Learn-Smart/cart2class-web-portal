@@ -22,6 +22,7 @@ import {
   Play,
   Check,
   AlertTriangle,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,6 +71,8 @@ export function AdminSettingsView({
   const [resetting, setResetting] = useState(false);
   const [wipeConfirmText, setWipeConfirmText] = useState("");
   const [wipingData, setWipingData] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [autoBackupBeforeWipe, setAutoBackupBeforeWipe] = useState(true);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
@@ -327,6 +330,39 @@ export function AdminSettingsView({
     }
   };
 
+  const handleDownloadExcelBackup = async (): Promise<boolean> => {
+    setErrorMsg(null);
+    setDownloadingBackup(true);
+    try {
+      const res = await fetch("/api/admin/backup-excel", {
+        method: "GET",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error || "Failed to generate Excel backup.");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cart2class-backup-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showSuccess("Full database Excel backup (.xlsx) downloaded!");
+      return true;
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to download Excel backup."
+      );
+      return false;
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
   const handleFullDataWipe = async () => {
     if (wipeConfirmText.trim() !== "RESET ALL DATA") {
       setErrorMsg('Please type "RESET ALL DATA" exactly to confirm.');
@@ -340,6 +376,10 @@ export function AdminSettingsView({
       return;
     }
     setErrorMsg(null);
+    if (autoBackupBeforeWipe) {
+      const ok = await handleDownloadExcelBackup();
+      if (!ok) return;
+    }
     setWipingData(true);
     try {
       const res = await fetch("/api/admin/reset-data", {
@@ -1550,7 +1590,42 @@ export function AdminSettingsView({
             </div>
           </div>
 
+          {/* Step 1: Full Excel Backup */}
+          <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-bold text-[#0F1F38]">
+                Step 1 · Download Full Excel Backup (.xlsx)
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Exports all schools, classes, students, users, stores, missions, progress, rewards, recordings, and logs into a multi-sheet Excel workbook.
+              </p>
+            </div>
+            <Button
+              type="button"
+              disabled={downloadingBackup || wipingData}
+              onClick={handleDownloadExcelBackup}
+              className="h-10 shrink-0 rounded-lg bg-[#0F1F38] px-4 text-xs font-bold text-white hover:bg-[#162C4E] disabled:opacity-50"
+            >
+              {downloadingBackup ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
+              {downloadingBackup ? "Exporting..." : "Download Excel Backup"}
+            </Button>
+          </div>
+
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={autoBackupBeforeWipe}
+                onChange={(e) => setAutoBackupBeforeWipe(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-600"
+              />
+              <span>Automatically download Excel backup (.xlsx) before clearing data</span>
+            </label>
+
             <label className="block text-xs font-bold text-[#0F1F38]">
               Type <code className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-rose-800">RESET ALL DATA</code> to confirm:
             </label>
