@@ -21,6 +21,7 @@ import {
   Music,
   Play,
   Check,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,10 +68,12 @@ export function AdminSettingsView({
   const [removingMusicId, setRemovingMusicId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [wipeConfirmText, setWipeConfirmText] = useState("");
+  const [wipingData, setWipingData] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "branding" | "audio" | "pdf" | "governance" | "stores"
+    "branding" | "audio" | "pdf" | "governance" | "stores" | "danger"
   >("branding");
 
   // Keep form in sync whenever server/client settings hydrate or update
@@ -324,6 +327,49 @@ export function AdminSettingsView({
     }
   };
 
+  const handleFullDataWipe = async () => {
+    if (wipeConfirmText.trim() !== "RESET ALL DATA") {
+      setErrorMsg('Please type "RESET ALL DATA" exactly to confirm.');
+      return;
+    }
+    if (
+      !confirm(
+        "FINAL WARNING: This will permanently delete all schools, classes, teachers, parents, students, QR cards, missions, stores, recordings, and notifications. Only Admin login credentials, legal policies, and portal branding will be kept. Continue?"
+      )
+    ) {
+      return;
+    }
+    setErrorMsg(null);
+    setWipingData(true);
+    try {
+      const res = await fetch("/api/admin/reset-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmation: wipeConfirmText.trim() }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        clearedTables?: number;
+        removedUsers?: number;
+        preservedAdmins?: number;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to clear database.");
+      }
+      setWipeConfirmText("");
+      router.refresh();
+      showSuccess(
+        `Database cleared cleanly (${data.removedUsers ?? 0} non-admin users removed, ${data.preservedAdmins ?? 1} admin account(s) preserved).`
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to clear database."
+      );
+    } finally {
+      setWipingData(false);
+    }
+  };
+
   const handleSave = async () => {
     setErrorMsg(null);
     setSaving(true);
@@ -443,8 +489,10 @@ export function AdminSettingsView({
             { id: "pdf", label: "PDF Export & Badges", icon: FileText },
             { id: "governance", label: "Program Rules", icon: ShieldCheck },
             { id: "stores", label: "Store Policies", icon: Building2 },
+            { id: "danger", label: "Danger Zone", icon: AlertTriangle },
           ].map((tab) => {
             const Icon = tab.icon;
+            const isDanger = tab.id === "danger";
             return (
               <button
                 key={tab.id}
@@ -452,8 +500,12 @@ export function AdminSettingsView({
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
                   activeTab === tab.id
-                    ? "bg-[#0F1F38] text-white"
-                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#0F1F38]"
+                    ? isDanger
+                      ? "bg-rose-600 text-white"
+                      : "bg-[#0F1F38] text-white"
+                    : isDanger
+                      ? "border border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100"
+                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#0F1F38]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -1449,6 +1501,80 @@ export function AdminSettingsView({
                 }
                 className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 6: Danger Zone */}
+      {activeTab === "danger" && (
+        <div className="rounded-2xl border border-rose-200 bg-white p-6 space-y-5">
+          <div className="flex items-start gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-rose-900">
+                Danger Zone · Clear All Database Data
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Permanently wipe all demo or operational records to start fresh for production. This action cannot be undone.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                Will Be Permanently Deleted
+              </p>
+              <ul className="mt-2 space-y-1 text-xs text-rose-950 list-disc pl-4">
+                <li>All schools, classes, and partner stores</li>
+                <li>All teachers, parents, and store partner accounts</li>
+                <li>All students, QR login cards, and progress records</li>
+                <li>All missions, barcodes, reading recordings, and rewards</li>
+                <li>All push notifications, device tokens, and audit logs</li>
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                Will Be Preserved Safely
+              </p>
+              <ul className="mt-2 space-y-1 text-xs text-emerald-950 list-disc pl-4">
+                <li>All Administrator login credentials & profiles</li>
+                <li>Portal branding, logo, favicon & Voice/Music settings</li>
+                <li>Published Privacy Policy & Legal documents</li>
+                <li>Organization record & curriculum skill tags</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <label className="block text-xs font-bold text-[#0F1F38]">
+              Type <code className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-rose-800">RESET ALL DATA</code> to confirm:
+            </label>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="text"
+                value={wipeConfirmText}
+                onChange={(e) => setWipeConfirmText(e.target.value)}
+                placeholder="RESET ALL DATA"
+                className="h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm font-mono font-semibold text-rose-900 focus:border-rose-500 focus:outline-hidden"
+              />
+              <Button
+                type="button"
+                disabled={wipingData || wipeConfirmText.trim() !== "RESET ALL DATA"}
+                onClick={handleFullDataWipe}
+                className="h-10 rounded-lg bg-rose-600 px-5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                {wipingData ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Trash2 className="mr-2 h-4 w-4" />
+                )}
+                {wipingData ? "Clearing Database..." : "Clear All Data"}
+              </Button>
             </div>
           </div>
         </div>
