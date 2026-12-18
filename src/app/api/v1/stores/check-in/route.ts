@@ -6,21 +6,35 @@ export async function POST(request: Request) {
     const body = await request.json();
     const checkinToken = readQrToken(body?.checkinCode ?? body?.code, "check-in");
     const { supabase, session, sessionToken } = await requireStudentSession(request);
+
+    const hashed = studentSessionHash(checkinToken);
     const { data: credential } = await supabase
       .from("store_checkin_codes")
       .select("store_id,store:stores(id,name,address)")
-      .eq("token_hash", studentSessionHash(checkinToken))
+      .or(`token_hash.eq.${hashed},token_hash.eq.${checkinToken}`)
+      .eq("is_active", true)
+      .is("revoked_at", null)
+      .limit(1)
       .maybeSingle();
-    if (!credential || (body?.expectedStoreId && credential.store_id !== body.expectedStoreId)) {
-      return NextResponse.json({ error: "This store sign belongs to a different mission location." }, { status: 409 });
+
+    if (!credential) {
+      return NextResponse.json(
+        { error: "This store sign is invalid, expired, or has been rotated. Please scan the latest store sign." },
+        { status: 403 }
+      );
     }
+
     const { data: checkinId, error: checkinError } = await supabase.rpc("record_store_checkin", {
       p_checkin_token: checkinToken,
       p_student_session_token: sessionToken,
     });
     if (checkinError || !checkinId) {
-      return NextResponse.json({ error: "This store sign is invalid, expired, or not available for this student." }, { status: 403 });
+      return NextResponse.json(
+        { error: "This store sign is invalid, expired, or not available for this student." },
+        { status: 403 }
+      );
     }
+
     const store = Array.isArray(credential?.store) ? credential.store[0] : credential?.store;
     return NextResponse.json({
       verified: true,

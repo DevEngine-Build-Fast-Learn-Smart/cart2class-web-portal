@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    serverActions: {
+      bodySizeLimit: "15mb",
+      allowedOrigins: ["www.cart2class.com", "cart2class.com"],
+    },
     optimizePackageImports: ["lucide-react", "recharts", "@supabase/supabase-js"],
   },
 };
