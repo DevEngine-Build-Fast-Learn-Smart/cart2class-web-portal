@@ -63,9 +63,12 @@ export async function GET() {
   const roles = new Set((memberships ?? []).map((m) => m.role as string));
   const all = (rows ?? []) as FeedRow[];
 
-  // Admins see every delivered broadcast
+  // Never ring the sender's own bell for broadcasts they just sent
+  const inboxRows = all.filter((n) => n.sender_user_id !== user.id);
+
+  // Admins see every other staff member's delivered broadcasts
   if (roles.has("admin")) {
-    return NextResponse.json({ items: all.slice(0, 40) }, { headers: NO_CACHE });
+    return NextResponse.json({ items: inboxRows.slice(0, 40) }, { headers: NO_CACHE });
   }
 
   // Resolve the user's class & school scope
@@ -110,8 +113,7 @@ export async function GET() {
     });
   }
 
-  const visible = all.filter((n) => {
-    if (n.sender_user_id === user.id) return true;
+  const visible = inboxRows.filter((n) => {
     switch (n.target_type) {
       case "all":
         return true;
