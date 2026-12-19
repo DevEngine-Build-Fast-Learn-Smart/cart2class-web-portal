@@ -1062,7 +1062,7 @@ export function MissionBuilderView({
               </label>
             </div>
             <div className="flex gap-2 pt-2">
-              <Button type="submit" disabled={isSubmittingProduct} className="bg-navy text-white font-bold">
+              <Button type="submit" loading={false} disabled={isSubmittingProduct} className="bg-navy text-white font-bold">
                 {isSubmittingProduct ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...

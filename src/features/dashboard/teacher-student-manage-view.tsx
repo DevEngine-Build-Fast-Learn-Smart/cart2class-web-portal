@@ -31,8 +31,8 @@ function StudentForm({ classes, student }: { classes: Classroom[]; student?: Stu
         <input required name="firstName" defaultValue={student?.first_name ?? ""} className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 font-normal" />
       </label>
       <label className="text-sm font-bold">
-        Last initial
-        <input name="lastInitial" maxLength={1} defaultValue={student?.last_initial ?? ""} className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 font-normal uppercase" />
+        Last name / initial
+        <input name="lastInitial" maxLength={50} defaultValue={student?.last_initial ?? ""} className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 font-normal" placeholder="e.g. Smith or S" />
       </label>
       <label className="text-sm font-bold">
         Class
@@ -69,14 +69,58 @@ function StudentForm({ classes, student }: { classes: Classroom[]; student?: Stu
   );
 }
 
-export async function TeacherStudentManageView({ supabase }: { supabase: SupabaseClient }) {
+export async function TeacherStudentManageView({
+  supabase,
+  teacherUserId,
+}: {
+  supabase: SupabaseClient;
+  teacherUserId?: string;
+}) {
+  const effectiveUserId =
+    teacherUserId || (await supabase.auth.getUser()).data.user?.id || "";
+
+  const [{ data: teacherLinks }, { data: myMissions }] = await Promise.all([
+    effectiveUserId
+      ? supabase
+          .from("teacher_class_assignments")
+          .select("class_id")
+          .eq("teacher_user_id", effectiveUserId)
+          .eq("is_active", true)
+      : Promise.resolve({ data: [] as { class_id: string }[] }),
+    effectiveUserId
+      ? supabase
+          .from("missions")
+          .select("id")
+          .eq("creator_user_id", effectiveUserId)
+      : Promise.resolve({ data: [] as { id: string }[] }),
+  ]);
+
+  const myClassIds = (teacherLinks ?? []).map((t) => t.class_id);
+  const myMissionIds = (myMissions ?? []).map((m) => m.id);
+
   const [{ data: students }, { data: classes }, { data: missionProducts }] = await Promise.all([
-    supabase
-      .from("students")
-      .select("id,first_name,last_initial,grade_level,class_id,parent_invite_code,card_code,avatar_url,is_active")
-      .order("first_name"),
-    supabase.from("classes").select("id,name,grade_level").order("grade_level"),
-    supabase.from("mission_products").select("id,name,barcode").not("barcode", "is", null).order("name")
+    myClassIds.length
+      ? supabase
+          .from("students")
+          .select("id,first_name,last_initial,grade_level,class_id,parent_invite_code,card_code,avatar_url,is_active")
+          .in("class_id", myClassIds)
+          .order("first_name")
+      : Promise.resolve({ data: [] as Student[] }),
+    myClassIds.length
+      ? supabase
+          .from("classes")
+          .select("id,name,grade_level")
+          .in("id", myClassIds)
+          .order("grade_level")
+      : Promise.resolve({ data: [] as Classroom[] }),
+    myMissionIds.length
+      ? supabase
+          .from("mission_products")
+          .select("id,name,barcode")
+          .in("mission_id", myMissionIds)
+          .not("barcode", "is", null)
+          .order("name")
+      : Promise.resolve({ data: [] as { id: string; name: string; barcode: string | null }[] })
   ]);
 
   const roster = (students ?? []) as Student[];
@@ -88,7 +132,7 @@ export async function TeacherStudentManageView({ supabase }: { supabase: Supabas
       <p className="eyebrow">Teacher portal</p>
       <h1 className="mt-1 text-3xl font-extrabold">Students & QR Cards</h1>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-        Manage rosters for your assigned classes. Each student receives an offline QR card login and a parent invite code for home tracking.
+        Manage rosters for your assigned classes. Each student receives an offline QR card for instant app login.
       </p>
 
       {classrooms.length ? (
@@ -125,13 +169,6 @@ export async function TeacherStudentManageView({ supabase }: { supabase: Supabas
                         <Badge tone={student.is_active ? "green" : "slate"}>
                           {student.is_active ? "Active" : "Inactive"}
                         </Badge>
-                      </div>
-
-                      <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs">
-                        <span className="font-semibold text-slate-500">Invite Code</span>
-                        <code className="font-mono font-bold text-brand">
-                          {student.parent_invite_code || "Pending"}
-                        </code>
                       </div>
                     </div>
 

@@ -107,9 +107,79 @@ export default async function PortalPage({
       />
     );
   } else if (currentSlug === "barcodes") {
+    let scopedClassIds: string[] | null = null;
+    let scopedStoreIds: string[] | null = null;
+    if (role === "teacher") {
+      const { data: tLinks } = await supabase
+        .from("teacher_class_assignments")
+        .select("class_id")
+        .eq("teacher_user_id", access.profile.id)
+        .eq("is_active", true);
+      scopedClassIds = (tLinks ?? []).map((t) => t.class_id);
+    } else if (role === "store") {
+      const { data: sLinks } = await supabase
+        .from("store_memberships")
+        .select("store_id")
+        .eq("user_id", access.profile.id)
+        .eq("is_active", true);
+      scopedStoreIds = (sLinks ?? []).map((s) => s.store_id);
+    }
+
+    const missionsQuery =
+      role === "teacher"
+        ? supabase
+            .from("missions")
+            .select(
+              "id,title,mission_number,current_version,status,estimated_minutes",
+            )
+            .eq("creator_user_id", access.profile.id)
+            .order("updated_at", { ascending: false })
+        : supabase
+            .from("missions")
+            .select(
+              "id,title,mission_number,current_version,status,estimated_minutes",
+            )
+            .order("updated_at", { ascending: false });
+
+    const studentsQuery =
+      role === "teacher"
+        ? scopedClassIds && scopedClassIds.length > 0
+          ? supabase
+              .from("students")
+              .select("id,first_name,last_initial,grade_level,class_id,is_active")
+              .in("class_id", scopedClassIds)
+              .order("first_name")
+          : Promise.resolve({ data: [] as any[] })
+        : role === "store"
+          ? Promise.resolve({ data: [] as any[] })
+          : supabase
+              .from("students")
+              .select("id,first_name,last_initial,grade_level,class_id,is_active")
+              .order("first_name");
+
+    const classesQuery =
+      role === "teacher"
+        ? scopedClassIds && scopedClassIds.length > 0
+          ? supabase.from("classes").select("id,name").in("id", scopedClassIds)
+          : Promise.resolve({ data: [] as any[] })
+        : role === "store"
+          ? Promise.resolve({ data: [] as any[] })
+          : supabase.from("classes").select("id,name");
+
+    const storesQuery =
+      role === "store"
+        ? scopedStoreIds && scopedStoreIds.length > 0
+          ? supabase
+              .from("stores")
+              .select("id,name,is_active")
+              .in("id", scopedStoreIds)
+              .order("name")
+          : Promise.resolve({ data: [] as any[] })
+        : supabase.from("stores").select("id,name,is_active").order("name");
+
     const [
       { data: products },
-      { data: missionProducts },
+      { data: rawMissionProducts },
       { data: missions },
       { data: students },
       { data: classes },
@@ -121,28 +191,22 @@ export default async function PortalPage({
       { data: runs },
       { data: auditLogs },
     ] = await Promise.all([
-      supabase
-        .from("products")
-        .select("id,name,barcode,price,weight_text,category,barcode_symbology")
-        .not("barcode", "is", null)
-        .order("name"),
+      role === "teacher"
+        ? Promise.resolve({ data: [] as any[] })
+        : supabase
+            .from("products")
+            .select("id,name,barcode,price,weight_text,category,barcode_symbology")
+            .not("barcode", "is", null)
+            .order("name"),
       supabase
         .from("mission_products")
         .select("id,name,barcode,price_cents,package_size,mission_id")
         .not("barcode", "is", null)
         .order("name"),
-      supabase
-        .from("missions")
-        .select(
-          "id,title,mission_number,current_version,status,estimated_minutes",
-        )
-        .order("updated_at", { ascending: false }),
-      supabase
-        .from("students")
-        .select("id,first_name,last_initial,grade_level,class_id,is_active")
-        .order("first_name"),
-      supabase.from("classes").select("id,name"),
-      supabase.from("stores").select("id,name,is_active").order("name"),
+      missionsQuery,
+      studentsQuery,
+      classesQuery,
+      storesQuery,
       supabase.from("student_device_sessions").select("student_id,created_at"),
       supabase.from("store_checkin_events").select("store_id,occurred_at"),
       supabase
@@ -162,6 +226,12 @@ export default async function PortalPage({
           "student.mission_completed",
         ]),
     ]);
+
+    const allowedMissionIds = new Set((missions ?? []).map((m) => m.id));
+    const missionProducts =
+      role === "teacher"
+        ? (rawMissionProducts ?? []).filter((mp) => allowedMissionIds.has(mp.mission_id))
+        : (rawMissionProducts ?? []);
 
     const classNameById = new Map((classes ?? []).map((c) => [c.id, c.name]));
     const missionTitleById = new Map(
@@ -845,6 +915,13 @@ export default async function PortalPage({
         currentSlug,
       )
     ) {
+      // Strictly scope parent portal data to this parent's own linked children
+      const { data: parentLinks } = await supabase
+        .from("parent_student_links")
+        .select("student_id")
+        .eq("parent_user_id", access.profile.id);
+      const linkedStudentIds = (parentLinks ?? []).map((l) => l.student_id);
+
       const [
         { data: students },
         { data: assignments },
@@ -854,53 +931,62 @@ export default async function PortalPage({
         { data: classes },
         { data: schools },
         { data: attemptsLog },
-      ] = await Promise.all([
-        supabase
-          .from("students")
-          .select(
-            "id,first_name,last_initial,grade_level,class_id,parent_invite_code,card_code,is_active,avatar_url",
-          )
-          .order("first_name"),
-        supabase
-          .from("mission_assignments")
-          .select(
-            "id,status,available_at,due_at,mission:missions(id,title,description,estimated_minutes),class:classes(id,name,grade_level)",
-          )
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("mission_attempts")
-          .select(
-            "id,student_id,status,completed_at,stars_earned,assignment_id,started_at",
-          )
-          .order("started_at", { ascending: false }),
-        supabase
-          .from("reading_recordings")
-          .select(
-            "id,student_id,storage_path,review_status,reviewer_feedback,recorded_at",
-          )
-          .order("recorded_at", { ascending: false }),
-        supabase
-          .from("reward_goals")
-          .select("id,class_id,title,current_stars,target_stars,status"),
-        supabase.from("classes").select("id,name,school_id,grade_level"),
-        supabase.from("schools").select("id,name"),
-        supabase
-          .from("question_attempts")
-          .select("id,student_id,prompt,answer_given,is_correct,answered_at")
-          .order("answered_at", { ascending: false })
-          .limit(20),
-      ]);
+      ] = linkedStudentIds.length > 0
+        ? await Promise.all([
+            supabase
+              .from("students")
+              .select(
+                "id,first_name,last_initial,grade_level,class_id,parent_invite_code,card_code,is_active,avatar_url",
+              )
+              .in("id", linkedStudentIds)
+              .order("first_name"),
+            supabase
+              .from("mission_assignments")
+              .select(
+                "id,status,available_at,due_at,class_id,mission:missions(id,title,description,estimated_minutes),class:classes(id,name,grade_level)",
+              )
+              .order("created_at", { ascending: false }),
+            supabase
+              .from("mission_attempts")
+              .select(
+                "id,student_id,status,completed_at,stars_earned,assignment_id,started_at",
+              )
+              .in("student_id", linkedStudentIds)
+              .order("started_at", { ascending: false }),
+            supabase
+              .from("reading_recordings")
+              .select(
+                "id,student_id,storage_path,review_status,reviewer_feedback,recorded_at",
+              )
+              .in("student_id", linkedStudentIds)
+              .order("recorded_at", { ascending: false }),
+            supabase
+              .from("reward_goals")
+              .select("id,class_id,title,current_stars,target_stars,status"),
+            supabase.from("classes").select("id,name,school_id,grade_level"),
+            supabase.from("schools").select("id,name"),
+            supabase
+              .from("question_attempts")
+              .select("id,student_id,prompt,answer_given,is_correct,answered_at")
+              .in("student_id", linkedStudentIds)
+              .order("answered_at", { ascending: false })
+              .limit(20),
+          ])
+        : [
+            { data: [] },
+            { data: [] },
+            { data: [] },
+            { data: [] },
+            { data: [] },
+            { data: [] },
+            { data: [] },
+            { data: [] },
+          ];
 
-      let teacherStudents: Row[] | null = students as Row[] | null;
-      if (!teacherStudents) {
-        const { data: fb } = await supabase
-          .from("students")
-          .select(
-            "id,first_name,last_initial,grade_level,class_id,parent_invite_code,card_code,is_active",
-          )
-          .order("first_name");
-        teacherStudents = fb as Row[] | null;
-      }
+      const teacherStudents: Row[] = (students as Row[] | null) ?? [];
+      const linkedClassIds = new Set(teacherStudents.map((st) => st.class_id).filter(Boolean));
+      const scopedAssignments = (assignments ?? []).filter((a: Row) => linkedClassIds.has(a.class_id));
+      const scopedRewardGoals = (rewardGoals ?? []).filter((rg: Row) => linkedClassIds.has(rg.class_id));
 
       const classById = new Map((classes ?? []).map((c) => [c.id, c]));
       const schoolById = new Map((schools ?? []).map((s) => [s.id, s.name]));
@@ -943,10 +1029,10 @@ export default async function PortalPage({
               "children" | "progress" | "recordings" | "leaderboard"
           }
           students={enrichedStudents}
-          assignments={assignments ?? []}
+          assignments={scopedAssignments}
           attempts={attempts ?? []}
           recordings={recordingsWithUrls}
-          rewardGoals={rewardGoals ?? []}
+          rewardGoals={scopedRewardGoals}
           questionAttempts={attemptsLog ?? []}
         />
       );
@@ -963,8 +1049,17 @@ export default async function PortalPage({
       await supabase
         .from("missions")
         .update({ sharing_status: "approved" })
+        .eq("creator_user_id", access.profile.id)
         .eq("status", "published")
         .in("sharing_status", ["submitted", "draft"]);
+
+      // Strictly scope teacher's library to their own created missions & assigned classes
+      const { data: teacherLinks } = await supabase
+        .from("teacher_class_assignments")
+        .select("class_id")
+        .eq("teacher_user_id", access.profile.id)
+        .eq("is_active", true);
+      const myClassIds = (teacherLinks ?? []).map((t) => t.class_id);
 
       const [
         { data: missions },
@@ -979,16 +1074,24 @@ export default async function PortalPage({
         supabase
           .from("missions")
           .select("*")
+          .eq("creator_user_id", access.profile.id)
           .order("updated_at", { ascending: false }),
         supabase
           .from("mission_attempts")
           .select("*")
           .order("started_at", { ascending: false }),
-        supabase.from("mission_assignments").select("*"),
-        supabase
-          .from("students")
-          .select("id,first_name,last_initial,grade_level,class_id,avatar_url"),
-        supabase.from("classes").select("id,name,grade_level"),
+        myClassIds.length
+          ? supabase.from("mission_assignments").select("*").in("class_id", myClassIds)
+          : Promise.resolve({ data: [] }),
+        myClassIds.length
+          ? supabase
+              .from("students")
+              .select("id,first_name,last_initial,grade_level,class_id,avatar_url")
+              .in("class_id", myClassIds)
+          : Promise.resolve({ data: [] }),
+        myClassIds.length
+          ? supabase.from("classes").select("id,name,grade_level").in("id", myClassIds)
+          : Promise.resolve({ data: [] }),
         supabase.from("stores").select("id,name"),
         supabase
           .from("mission_reviews")
@@ -997,32 +1100,48 @@ export default async function PortalPage({
         supabase.from("mission_student_assignments").select("*"),
       ]);
 
+      const myMissionIds = new Set((missions ?? []).map((m) => m.id));
+      const myStudentIds = new Set((students ?? []).map((s) => s.id));
+
       content = (
         <MissionLibraryView
           missions={missions ?? []}
-          attempts={attempts ?? []}
-          assignments={assignments ?? []}
+          attempts={(attempts ?? []).filter((a) => myStudentIds.has(a.student_id))}
+          assignments={(assignments ?? []).filter((a) => myMissionIds.has(a.mission_id))}
           students={students ?? []}
-          studentAssignments={studentAssignments ?? []}
+          studentAssignments={(studentAssignments ?? []).filter((sa) => myMissionIds.has(sa.mission_id))}
           classes={classes ?? []}
           stores={stores ?? []}
-          reviews={reviews ?? []}
+          reviews={(reviews ?? []).filter((r) => myMissionIds.has(r.mission_id))}
           role="teacher"
         />
       );
     } else if (currentSlug === "missions" && !requestedMissionId) {
+      const { data: teacherLinks } = await supabase
+        .from("teacher_class_assignments")
+        .select("class_id")
+        .eq("teacher_user_id", access.profile.id)
+        .eq("is_active", true);
+      const myClassIds = (teacherLinks ?? []).map((t) => t.class_id);
+
       const [{ data: missions }, { data: stores }, { data: classes }, { data: students }] =
         await Promise.all([
           supabase
             .from("missions")
             .select("id,title,mission_number,status,sharing_status")
+            .eq("creator_user_id", access.profile.id)
             .order("updated_at", { ascending: false }),
           supabase.from("stores").select("id,name").order("name"),
-          supabase.from("classes").select("id,name,grade_level").order("name"),
-          supabase
-            .from("students")
-            .select("id,first_name,last_initial,grade_level,class_id")
-            .order("first_name"),
+          myClassIds.length
+            ? supabase.from("classes").select("id,name,grade_level").in("id", myClassIds).order("name")
+            : Promise.resolve({ data: [] }),
+          myClassIds.length
+            ? supabase
+                .from("students")
+                .select("id,first_name,last_initial,grade_level,class_id")
+                .in("class_id", myClassIds)
+                .order("first_name")
+            : Promise.resolve({ data: [] }),
         ]);
 
       content = (
@@ -1035,13 +1154,21 @@ export default async function PortalPage({
         />
       );
     } else if (currentSlug === "missions") {
-      // Find the mission to edit (either requested by id, or first/default mission)
+      const { data: teacherLinks } = await supabase
+        .from("teacher_class_assignments")
+        .select("class_id")
+        .eq("teacher_user_id", access.profile.id)
+        .eq("is_active", true);
+      const myClassIds = (teacherLinks ?? []).map((t) => t.class_id);
+
+      // Find the teacher's own mission to edit
       let mission: Row;
       if (requestedMissionId) {
         const { data: m } = await supabase
           .from("missions")
           .select("*")
           .eq("id", requestedMissionId)
+          .eq("creator_user_id", access.profile.id)
           .single();
 
         mission = m || {
@@ -1059,6 +1186,7 @@ export default async function PortalPage({
         const { data: missions } = await supabase
           .from("missions")
           .select("*")
+          .eq("creator_user_id", access.profile.id)
           .order("updated_at", { ascending: false })
           .limit(1);
 
@@ -1089,6 +1217,7 @@ export default async function PortalPage({
         supabase
           .from("missions")
           .select("id,title,mission_number,status,sharing_status")
+          .eq("creator_user_id", access.profile.id)
           .order("updated_at", { ascending: false }),
         supabase
           .from("mission_versions")
@@ -1105,15 +1234,20 @@ export default async function PortalPage({
           .select("*")
           .or(`mission_id.eq.${mission.id},mission_id.is.null`),
         supabase.from("stores").select("id,name").order("name"),
-        supabase.from("classes").select("id,name,grade_level").order("name"),
+        myClassIds.length
+          ? supabase.from("classes").select("id,name,grade_level").in("id", myClassIds).order("name")
+          : Promise.resolve({ data: [] }),
         supabase
           .from("mission_reviews")
           .select("*")
           .eq("mission_id", mission.id)
           .order("created_at", { ascending: false }),
-        supabase
-          .from("students")
-          .select("id,first_name,last_initial,grade_level,class_id,avatar_url"),
+        myClassIds.length
+          ? supabase
+              .from("students")
+              .select("id,first_name,last_initial,grade_level,class_id,avatar_url")
+              .in("class_id", myClassIds)
+          : Promise.resolve({ data: [] }),
         supabase
           .from("mission_student_assignments")
           .select("*")
@@ -1168,6 +1302,13 @@ export default async function PortalPage({
         </main>
       );
     } else if (currentSlug === "classes") {
+      const { data: teacherLinks } = await supabase
+        .from("teacher_class_assignments")
+        .select("class_id")
+        .eq("teacher_user_id", access.profile.id)
+        .eq("is_active", true);
+      const myClassIds = (teacherLinks ?? []).map((t) => t.class_id);
+
       const [
         { data: classes },
         { data: students },
@@ -1176,29 +1317,42 @@ export default async function PortalPage({
         { data: assignments },
         { data: rewardGoals },
       ] = await Promise.all([
-        supabase
-          .from("classes")
-          .select(
-            "id,name,grade_level,school_year,reward_title,confirmed_stars,target_stars",
-          )
-          .order("grade_level"),
-        supabase
-          .from("students")
-          .select("id,class_id,first_name,last_initial,grade_level,is_active"),
+        myClassIds.length
+          ? supabase
+              .from("classes")
+              .select(
+                "id,name,grade_level,school_year,reward_title,confirmed_stars,target_stars",
+              )
+              .in("id", myClassIds)
+              .order("grade_level")
+          : Promise.resolve({ data: [] as any[] }),
+        myClassIds.length
+          ? supabase
+              .from("students")
+              .select("id,class_id,first_name,last_initial,grade_level,is_active")
+              .in("class_id", myClassIds)
+          : Promise.resolve({ data: [] as any[] }),
         supabase
           .from("missions")
           .select("id,title,grade_min,grade_max,status,sharing_status")
+          .eq("creator_user_id", access.profile.id)
           .order("title"),
         supabase.from("stores").select("id,name").order("name"),
-        supabase
-          .from("mission_assignments")
-          .select(
-            "id,class_id,mission_id,status,available_at,due_at,mission:missions(title)",
-          )
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("reward_goals")
-          .select("id,class_id,title,current_stars,target_stars,status"),
+        myClassIds.length
+          ? supabase
+              .from("mission_assignments")
+              .select(
+                "id,class_id,mission_id,status,available_at,due_at,mission:missions(title)",
+              )
+              .in("class_id", myClassIds)
+              .order("created_at", { ascending: false })
+          : Promise.resolve({ data: [] as any[] }),
+        myClassIds.length
+          ? supabase
+              .from("reward_goals")
+              .select("id,class_id,title,current_stars,target_stars,status")
+              .in("class_id", myClassIds)
+          : Promise.resolve({ data: [] as any[] }),
       ]);
 
       content = (
@@ -1212,7 +1366,7 @@ export default async function PortalPage({
         />
       );
     } else if (currentSlug === "students") {
-      content = <TeacherStudentManageView supabase={supabase} />;
+      content = <TeacherStudentManageView supabase={supabase} teacherUserId={access.profile.id} />;
     } else {
       content = (
         <RoleSectionView role={role} slug={currentSlug} supabase={supabase} />

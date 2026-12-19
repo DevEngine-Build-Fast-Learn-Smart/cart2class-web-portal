@@ -68,7 +68,7 @@ export function CreateMissionModal({
     students.map((s) => s.id)
   );
   const [studentSearch, setStudentSearch] = useState("");
-  const [submitForReview, setSubmitForReview] = useState(role === "teacher");
+  const [submitForReview, setSubmitForReview] = useState(false);
 
   // Cover Image State
   const [coverSource, setCoverSource] = useState<"upload" | "url">("upload");
@@ -88,7 +88,7 @@ export function CreateMissionModal({
     setOpensAt("");
     setExpiresAt("");
     setSelectedClassIds(classes.map((c) => c.id));
-    setSubmitForReview(role === "teacher");
+    setSubmitForReview(false);
     setCoverSource("upload");
     setCoverImageUrl("");
     setCoverFile(null);
@@ -702,25 +702,14 @@ export function CreateMissionModal({
 
               {/* SECTION 7: Admin Review Workflow */}
               {role === "teacher" && (
-                <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-white to-amber-50/30 p-4 space-y-2">
+                <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-white to-amber-50/30 p-4 space-y-1.5">
                   <div className="flex items-center gap-2 text-xs font-black text-amber-950">
                     <ClipboardCheck className="h-4 w-4 text-amber-700" />
-                    <span>Teacher Workflow: Administrative Approval Required</span>
+                    <span>Teacher Workflow: Saved as Draft First</span>
                   </div>
                   <p className="text-[11px] text-amber-800 leading-relaxed font-medium">
-                    New teacher missions are created as drafts. Once you finish configuring your questions and media, submit the mission for administrative review. After an administrator approves it, the mission is published and becomes active for students in partner stores.
+                    Your new mission opens as a private <strong>Draft</strong> in the Mission Builder. Add your sounds, product barcodes, reading passage, and math questions first — then click <strong>Submit for Review</strong> when it is ready for admin approval.
                   </p>
-                  <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={submitForReview}
-                      onChange={(e) => setSubmitForReview(e.target.checked)}
-                      className="h-4 w-4 rounded border-amber-400 text-brand focus:ring-brand"
-                    />
-                    <span className="text-xs font-bold text-ink">
-                      Submit for Admin Review immediately (you can still add & edit questions anytime in the builder)
-                    </span>
-                  </label>
                 </div>
               )}
 
@@ -747,6 +736,7 @@ export function CreateMissionModal({
                 </Button>
                 <Button
                   type="submit"
+                  loading={false}
                   disabled={isSubmitting}
                   className="bg-navy hover:bg-navy/90 text-white font-bold px-6 h-11 rounded-xl shadow-md"
                 >

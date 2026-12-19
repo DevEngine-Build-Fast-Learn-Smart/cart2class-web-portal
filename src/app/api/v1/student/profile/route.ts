@@ -38,9 +38,9 @@ export async function GET(request: Request) {
         teacherName: teacherProfile?.display_name ?? "Class Teacher",
       },
       classInfo: {
-        reward: reward?.title ?? null,
+        reward: reward?.title ?? "Classroom Star Goal",
         confirmedStars: reward?.current_stars ?? 0,
-        targetStars: reward?.target_stars ?? 0,
+        targetStars: reward?.target_stars ?? 100,
         previousMissions: (completed ?? []).flatMap((run) => {
           const mission = Array.isArray(run.mission) ? run.mission[0] : run.mission;
           return typeof mission?.mission_number === "number" ? [mission.mission_number] : [];

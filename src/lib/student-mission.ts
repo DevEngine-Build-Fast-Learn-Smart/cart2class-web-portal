@@ -48,6 +48,45 @@ export async function assignedMission(supabase: SupabaseClient, studentId: strin
     assignment = (assignments as Assignment[] | null)?.find((candidate) => (!missionId || candidate.mission_id === missionId) && isUpcoming(candidate) && isAllowedForStudent(candidate));
   }
 
+  // 3. Fallback: if a newly created classroom has no published assignment yet,
+  // allow the student to sign in with the latest published mission that has all 4 stages & products.
+  if (!assignment && !missionId) {
+    const { data: publishedMissions } = await supabase
+      .from("missions")
+      .select("id,current_version,store_id")
+      .eq("status", "published")
+      .in("sharing_status", ["approved", "featured"])
+      .not("store_id", "is", null)
+      .order("updated_at", { ascending: false })
+      .limit(10);
+
+    for (const pm of publishedMissions ?? []) {
+      const { data: ver } = await supabase
+        .from("mission_versions")
+        .select("id")
+        .eq("mission_id", pm.id)
+        .order("version_number", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!ver?.id) continue;
+      const [{ count: stageCount }, { count: prodCount }] = await Promise.all([
+        supabase.from("mission_stages").select("id", { count: "exact", head: true }).eq("mission_version_id", ver.id),
+        supabase.from("mission_products").select("id", { count: "exact", head: true }).eq("mission_id", pm.id).eq("is_available", true),
+      ]);
+      if (stageCount === 4 && (prodCount ?? 0) > 0) {
+        assignment = {
+          id: `fallback-${pm.id}`,
+          mission_id: pm.id,
+          mission_version_id: ver.id,
+          available_at: null,
+          due_at: null,
+          status: "available",
+        };
+        break;
+      }
+    }
+  }
+
   if (!assignment) throw new StudentMissionError("This mission is not assigned or available to this student.", 404);
   return { assignment, classId: student.class_id };
 }

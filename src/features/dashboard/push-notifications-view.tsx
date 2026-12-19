@@ -513,6 +513,7 @@ export function PushNotificationsView({ role }: { role: "admin" | "teacher" }) {
 
           <Button
             type="submit"
+            loading={false}
             disabled={sending}
             className="h-10 w-full rounded-lg bg-[#0F1F38] text-xs font-semibold text-white hover:bg-[#162C4E]"
           >

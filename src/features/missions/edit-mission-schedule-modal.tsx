@@ -268,6 +268,7 @@ export function EditMissionScheduleModal({
                 </Button>
                 <Button
                   type="submit"
+                  loading={false}
                   disabled={isSubmitting}
                   className="bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-bold h-10 px-5 shadow-xs"
                 >

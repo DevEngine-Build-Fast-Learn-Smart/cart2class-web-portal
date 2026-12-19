@@ -477,7 +477,7 @@ export function QrBarcodeManagementView({
               <Button type="button" variant="secondary" onClick={() => setShowAddModal(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending} className="bg-navy font-bold text-white">
+              <Button type="submit" loading={false} disabled={isPending} className="bg-navy font-bold text-white">
                 {isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Barcode...
