@@ -917,7 +917,7 @@ export default async function PortalPage({
     ) {
       // Strictly scope parent portal data to this parent's own linked children
       const { data: parentLinks } = await supabase
-        .from("parent_student_links")
+        .from("parent_student_relationships")
         .select("student_id")
         .eq("parent_user_id", access.profile.id);
       const linkedStudentIds = (parentLinks ?? []).map((l) => l.student_id);
