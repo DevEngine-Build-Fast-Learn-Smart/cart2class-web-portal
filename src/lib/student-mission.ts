@@ -6,14 +6,26 @@ export class StudentMissionError extends Error {
   }
 }
 
-type Assignment = { id: string; mission_id: string; mission_version_id: string; available_at: string | null; due_at: string | null; status: string };
+type Assignment = {
+  id: string;
+  mission_id: string;
+  mission_version_id: string;
+  available_at: string | null;
+  due_at: string | null;
+  status: string;
+  mission?: { status?: string; sharing_status?: string } | { status?: string; sharing_status?: string }[] | null;
+};
+const isPublishedMission = (assignment: Assignment) => {
+  const m = Array.isArray(assignment.mission) ? assignment.mission[0] : assignment.mission;
+  return m?.status === "published" && (m?.sharing_status === "approved" || m?.sharing_status === "featured");
+};
 const isAvailableNow = (assignment: Assignment, now = new Date()) => assignment.status === "available" && (!assignment.available_at || new Date(assignment.available_at) <= now) && (!assignment.due_at || new Date(assignment.due_at) >= now);
 const isUpcoming = (assignment: Assignment, now = new Date()) => (assignment.status === "available" || assignment.status === "scheduled") && (!!assignment.available_at && new Date(assignment.available_at) > now) && (!assignment.due_at || new Date(assignment.due_at) >= now);
 
 export async function assignedMission(supabase: SupabaseClient, studentId: string, missionId?: string) {
   const { data: student, error: studentError } = await supabase.from("students").select("class_id").eq("id", studentId).eq("is_active", true).maybeSingle();
   if (studentError || !student?.class_id) throw new StudentMissionError("No active classroom is available for this student.");
-  const { data: assignments, error: assignmentError } = await supabase.from("mission_assignments").select("id,mission_id,mission_version_id,available_at,due_at,status").eq("class_id", student.class_id).order("created_at", { ascending: false });
+  const { data: assignments, error: assignmentError } = await supabase.from("mission_assignments").select("id,mission_id,mission_version_id,available_at,due_at,status,mission:missions(status,sharing_status)").eq("class_id", student.class_id).order("created_at", { ascending: false });
   if (assignmentError) throw new StudentMissionError("Could not load classroom assignments.", 500);
   
   // Check student-specific mission assignments
@@ -22,6 +34,7 @@ export async function assignedMission(supabase: SupabaseClient, studentId: strin
     .select("mission_id, student_id");
 
   const isAllowedForStudent = (candidate: Assignment) => {
+    if (!isPublishedMission(candidate)) return false;
     const restrictions = (studentAssignments ?? []).filter(sa => sa.mission_id === candidate.mission_id);
     if (restrictions.length === 0) return true;
     return restrictions.some(sa => sa.student_id === studentId);

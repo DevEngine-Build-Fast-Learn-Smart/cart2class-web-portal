@@ -3,6 +3,7 @@ import { BrandLogo, BrandName } from "@/components/shared/brand-logo";
 import { ArrowLeft, LogOut, ShieldCheck } from "lucide-react";
 
 import { logout } from "./actions";
+import { SubmitButton } from "@/components/ui/button";
 import { roleHome, roleLabels } from "@/lib/constants/roles";
 import type { Role } from "@/types/domain";
 
@@ -69,10 +70,10 @@ export function RoleAccountSwitchView({
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <form action={logout} className="sm:flex-1">
               <input type="hidden" name="role" value={targetRole} />
-              <button className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-extrabold text-white transition hover:bg-blue-700">
+              <SubmitButton loadingText="Signing out…" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-extrabold text-white transition hover:bg-blue-700">
                 <LogOut className="h-4 w-4" />
                 Sign out and use {targetPortal}
-              </button>
+              </SubmitButton>
             </form>
             <Link
               href={returnTo}

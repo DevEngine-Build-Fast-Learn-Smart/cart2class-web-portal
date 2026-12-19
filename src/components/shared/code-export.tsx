@@ -639,27 +639,38 @@ export function BarcodeExportButton({
   const filename = safeName(label);
 
   return (
-    <div className={`rounded-2xl border bg-slate-50/80 shadow-xs ${compact ? "p-2" : "p-3"}`}>
-      <img
-        src={image}
-        alt={`Barcode ${value}`}
-        className={compact ? "h-28 w-full rounded-lg border bg-white object-contain p-1" : "w-full rounded-lg border bg-white p-2"}
-      />
-      <div className={`flex flex-wrap justify-end gap-1.5 ${compact ? "mt-1.5" : "mt-2"}`}>
-        <Button type="button" variant="secondary" className="h-7 px-2 text-[11px] font-bold" onClick={() => download(image, `${filename}.png`)}>
-          <Download className="mr-1 h-3 w-3" />PNG
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          className="h-7 px-2 text-[11px] font-bold text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100"
-          onClick={async () => (await createPdf(image, code, "Barcode")).save(`${filename}.pdf`)}
-        >
-          <FileText className="mr-1 h-3 w-3 text-rose-600" />PDF
-        </Button>
-        <Button type="button" variant="secondary" className="h-7 px-2 text-[11px] font-bold" onClick={() => printImage(image, code, "Barcode")}>
-          <Printer className="h-3 w-3" />
-        </Button>
+    <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
+      {!compact && (
+        <div className="mb-2 min-w-0">
+          <p className="truncate text-xs font-bold text-[#0F1F38]">{label}</p>
+          {subtitle && <p className="truncate text-[11px] text-slate-500">{subtitle}</p>}
+        </div>
+      )}
+      <div className="flex items-center justify-center rounded-lg border border-slate-100 bg-slate-50/70 px-2 py-2">
+        <img
+          src={image}
+          alt={`Barcode ${value}`}
+          className="h-16 w-auto max-w-full object-contain"
+        />
+      </div>
+      <div className="mt-2.5 flex items-center justify-between gap-1.5">
+        <code className="truncate text-[11px] font-semibold text-slate-500">{value}</code>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button type="button" variant="secondary" className="h-7 rounded-md px-2 text-[11px] font-semibold" onClick={() => download(image, `${filename}.png`)}>
+            <Download className="mr-1 h-3 w-3" />PNG
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-7 rounded-md px-2 text-[11px] font-semibold text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100"
+            onClick={async () => (await createPdf(image, code, "Barcode")).save(`${filename}.pdf`)}
+          >
+            <FileText className="mr-1 h-3 w-3 text-rose-600" />PDF
+          </Button>
+          <Button type="button" variant="secondary" className="h-7 w-7 rounded-md p-0" title="Print barcode" onClick={() => printImage(image, code, "Barcode")}>
+            <Printer className="h-3 w-3" />
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -901,6 +912,8 @@ export function BulkQrSheetButton({
     }
   };
 
+  const cleanLabel = label.replace(/\s*\(?PDF\)?\s*$/i, "").trim();
+
   return (
     <div className="inline-flex flex-col gap-1">
       <Button
@@ -908,13 +921,12 @@ export function BulkQrSheetButton({
         variant="secondary"
         onClick={createSheet}
         disabled={pending || !targets.length}
-        className="h-9 px-3.5 text-xs font-black bg-rose-50 hover:bg-rose-100 text-rose-900 border-2 border-rose-300 shadow-sm inline-flex items-center gap-2 rounded-xl transition-all"
+        className="h-8 px-2.5 text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 inline-flex items-center gap-1.5 rounded-lg whitespace-nowrap transition-colors"
       >
-        <span className="bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded tracking-wider shadow-sm">PDF</span>
-        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600" /> : <Download className="h-3.5 w-3.5 text-rose-600" />}
-        <span>{pending ? "Generating sheet…" : `Download ${label} PDF`}</span>
+        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600" /> : <FileText className="h-3.5 w-3.5 text-rose-600" />}
+        <span>{pending ? "Generating…" : `${cleanLabel} (PDF)`}</span>
       </Button>
-      {error && <span className="text-xs text-rose-600 font-bold">{error}</span>}
+      {error && <span className="text-xs text-rose-600 font-semibold">{error}</span>}
     </div>
   );
 }

@@ -556,6 +556,7 @@ export function MissionLibraryView({
                             <input type="hidden" name="missionId" value={m.id} />
                             <Button
                               type="submit"
+                              loading={false}
                               disabled={isSubmitting === m.id}
                               className="h-8 px-3 text-xs font-semibold bg-[#0F2440] text-white hover:bg-slate-800 whitespace-nowrap"
                             >

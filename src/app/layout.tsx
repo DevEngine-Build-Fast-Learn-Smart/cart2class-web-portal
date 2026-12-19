@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Quicksand } from "next/font/google";
 import { getServerPortalSettings } from "@/lib/portal-settings-server";
 import { withCacheBust } from "@/lib/portal-settings-shared";
 import { PortalSettingsProvider } from "@/components/shared/portal-settings-provider";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const quicksand = Quicksand({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -37,7 +37,7 @@ export default async function RootLayout({
   const settings = await getServerPortalSettings();
 
   return (
-    <html lang="en" className={plusJakarta.variable} suppressHydrationWarning>
+    <html lang="en" className={quicksand.variable} suppressHydrationWarning>
       <body suppressHydrationWarning>
         <PortalSettingsProvider initialSettings={settings}>
           {children}

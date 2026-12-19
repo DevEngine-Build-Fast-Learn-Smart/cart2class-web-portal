@@ -16,6 +16,7 @@ import {
   UserPlus
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SubmitButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { publishPolicyVersion, savePolicyVersion, updateDeletionRequest, updatePolicyVersion } from "./actions";
 
@@ -224,17 +225,17 @@ export async function AdminLegalView({
                                 className="mt-1 block w-full rounded-lg border bg-white p-3 font-normal text-sm leading-6"
                               />
                             </label>
-                            <button className="w-fit rounded-lg border border-brand px-3 py-2 text-xs font-bold text-brand transition hover:bg-blue-50">
+                            <SubmitButton className="w-fit rounded-lg border border-brand px-3 py-2 text-xs font-bold text-brand transition hover:bg-blue-50">
                               {version.status === "published" ? "Save updated draft" : "Update draft"}
-                            </button>
+                            </SubmitButton>
                           </form>
                         </details>
                         {version.status !== "published" && (
                           <form action={publishPolicyVersion} className="mt-3">
                             <input type="hidden" name="versionId" value={version.id} />
-                            <button className="rounded-lg bg-navy px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition">
+                            <SubmitButton className="rounded-lg bg-navy px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition">
                               Publish this version
-                            </button>
+                            </SubmitButton>
                           </form>
                         )}
                       </article>
@@ -267,9 +268,9 @@ export async function AdminLegalView({
                         placeholder="Write the policy content for review."
                       />
                     </label>
-                    <button className="w-fit rounded-lg border border-brand px-3 py-2 text-xs font-bold text-brand hover:bg-blue-50 transition">
+                    <SubmitButton className="w-fit rounded-lg border border-brand px-3 py-2 text-xs font-bold text-brand hover:bg-blue-50 transition">
                       Save draft
-                    </button>
+                    </SubmitButton>
                   </form>
                 </details>
               </section>
@@ -333,9 +334,9 @@ export async function AdminLegalView({
                     placeholder="Internal resolution note"
                     className="h-10 rounded-lg border bg-white px-3 text-sm"
                   />
-                  <button className="rounded-lg bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-slate-800 transition">
+                  <SubmitButton className="rounded-lg bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-slate-800 transition">
                     Update
-                  </button>
+                  </SubmitButton>
                 </form>
               </article>
             ))

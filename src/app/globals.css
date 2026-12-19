@@ -7,6 +7,23 @@
   html { @apply bg-canvas text-[16px] scroll-smooth; }
   body { @apply min-h-screen overflow-x-hidden bg-canvas font-sans text-ink antialiased; }
   button, a, input, select, textarea { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2; }
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 0.95rem 0.95rem;
+    padding-right: 2.15rem !important;
+    cursor: pointer;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    border-color: #cbd5e1;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  select:hover:not(:disabled) {
+    border-color: #94a3b8;
+  }
 }
 
 @layer components {
@@ -23,6 +40,21 @@
   }
   .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Clear portal-wide required-field indicators & red highlight on invalid submit */
+  label:has(> :is(input, select, textarea)[required])::before {
+    content: "* ";
+    color: #dc2626;
+    font-weight: 800;
+  }
+  form[data-show-validation="true"] :is(input, select, textarea):invalid {
+    border-color: #dc2626 !important;
+    background-color: #fef2f2 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+  }
+  form[data-show-validation="true"] label:has(:is(input, select, textarea):invalid) {
+    color: #b91c1c;
   }
 }
 

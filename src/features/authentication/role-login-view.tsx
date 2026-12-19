@@ -143,28 +143,28 @@ export function RoleLoginView({ role }: { role: Role }) {
   const otherRoles = allRoles.filter((r) => r.role !== role);
 
   return (
-    <main className="grid min-h-screen bg-white lg:grid-cols-[1.12fr_.88fr]">
-      {/* 1. LEFT ADVERTISING PANEL (Role-tailored background & advertising content) */}
+    <main className="grid min-h-screen bg-white lg:h-screen lg:overflow-hidden lg:grid-cols-[1.08fr_.92fr]">
+      {/* 1. LEFT BRAND PANEL (Zero-scroll full-height split) */}
       <section
-        className={`relative hidden overflow-hidden ${theme.leftBg} px-12 py-10 text-white lg:flex lg:flex-col xl:px-20 xl:py-14 transition-colors duration-500`}
+        className={`relative hidden overflow-hidden ${theme.leftBg} px-10 py-8 text-white lg:flex lg:flex-col lg:justify-between xl:px-14 xl:py-10 transition-colors duration-500`}
       >
-        {/* Ambient Glowing Orbs */}
+        {/* Subtle Ambient Glows */}
         <div
-          className={`pointer-events-none absolute -right-36 -top-36 h-[32rem] w-[32rem] rounded-full ${theme.glowTop} blur-3xl`}
+          className={`pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full ${theme.glowTop} blur-3xl`}
         />
         <div
-          className={`pointer-events-none absolute -bottom-48 -left-32 h-[30rem] w-[30rem] rounded-full ${theme.glowBottom} blur-3xl`}
+          className={`pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full ${theme.glowBottom} blur-3xl`}
         />
 
-        {/* Top Header: Logo + Brand + Home link */}
-        <div className="relative flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-xl shadow-black/20">
-              <BrandLogo width={64} height={64} priority />
+        {/* Top Header */}
+        <div className="relative flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-lg shadow-black/15">
+              <BrandLogo width={44} height={44} priority />
             </div>
-            <div>
-              <p className="text-3xl font-extrabold tracking-tight"><BrandName /></p>
-              <p className={`mt-0.5 text-sm font-bold ${theme.tagColor}`}>
+            <div className="leading-tight">
+              <p className="text-xl font-extrabold tracking-tight"><BrandName /></p>
+              <p className={`text-xs font-bold ${theme.tagColor}`}>
                 <BrandOrganization /> Learning Portal
               </p>
             </div>
@@ -172,41 +172,32 @@ export function RoleLoginView({ role }: { role: Role }) {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Home
           </Link>
         </div>
 
-        {/* Center Advertising Content */}
-        <div className="relative my-auto max-w-3xl py-12">
-          {/* Big White Card with Cart2Class Mascot */}
-          <div className="mb-8 grid h-36 w-36 place-items-center overflow-hidden rounded-[2rem] bg-white p-3 shadow-2xl shadow-black/25 xl:h-44 xl:w-44">
-            <BrandLogo width={176} height={176} priority />
-          </div>
-
-          {/* Role Eyebrow Tag */}
+        {/* Center Hero Copy (Single clean focal block, no duplicate logo) */}
+        <div className="relative my-auto max-w-xl py-4">
           <p
-            className={`flex items-center gap-2 text-xs font-black uppercase tracking-[.22em] ${theme.tagColor}`}
+            className={`inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[.16em] ${theme.tagColor}`}
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="h-3.5 w-3.5" />
             {theme.tagText}
           </p>
 
-          {/* Large Headline */}
-          <h1 className="mt-5 text-5xl font-black leading-[1.05] tracking-tight xl:text-6xl 2xl:text-7xl">
+          <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-[46px]">
             {theme.headline}
           </h1>
 
-          {/* Rich Subtitle */}
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-white/90 xl:text-xl xl:leading-9">
+          <p className="mt-4 max-w-lg text-sm leading-6 text-white/85 xl:text-base xl:leading-7">
             {theme.subtitle}
           </p>
 
-          {/* Active Portal Badge */}
-          <div className="mt-8 flex items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-white backdrop-blur-md">
+          <div className="mt-6 flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/12 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-md">
               <BadgeIcon className="h-4 w-4" />
               {theme.badgeLabel} Active
             </span>
@@ -214,30 +205,33 @@ export function RoleLoginView({ role }: { role: Role }) {
         </div>
 
         {/* Bottom Security / Privacy Pill */}
-        <p className="relative flex items-center gap-3 text-sm font-semibold text-white/80">
-          <ShieldCheck className={`h-5 w-5 ${theme.securityColor}`} />
-          {theme.securityText}
-        </p>
+        <div className="relative flex items-center justify-between gap-4 border-t border-white/10 pt-5 text-xs font-semibold text-white/75">
+          <span className="flex items-center gap-2">
+            <ShieldCheck className={`h-4 w-4 ${theme.securityColor}`} />
+            {theme.securityText}
+          </span>
+          <span className="text-white/50">© <BrandName /></span>
+        </div>
       </section>
 
-      {/* 2. RIGHT FORM SECTION */}
-      <section className="flex min-h-screen items-center justify-center bg-slate-50 px-6 py-12 sm:px-10 lg:px-14">
-        <div className="w-full max-w-xl">
+      {/* 2. RIGHT SIGN-IN PANEL (Zero-scroll centered card) */}
+      <section className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-5 py-6 sm:px-8 lg:min-h-0 lg:h-screen lg:px-10">
+        <div className="w-full max-w-[440px]">
           {/* Mobile Top Header */}
-          <div className="mb-8 lg:hidden">
+          <div className="mb-5 lg:hidden">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-panel">
-                  <BrandLogo width={48} height={48} />
+              <div className="flex items-center gap-2.5">
+                <div className="grid h-10 w-10 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1">
+                  <BrandLogo width={36} height={36} />
                 </div>
-                <div>
-                  <p className="text-2xl font-extrabold tracking-tight text-navy"><BrandName /></p>
-                  <p className="text-xs font-bold text-muted">{theme.badgeLabel}</p>
+                <div className="leading-tight">
+                  <p className="text-lg font-extrabold tracking-tight text-navy"><BrandName /></p>
+                  <p className="text-[11px] font-bold text-muted">{theme.badgeLabel}</p>
                 </div>
               </div>
               <Link
                 href="/"
-                className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-700 shadow-sm"
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700"
               >
                 <ArrowLeft className="h-3 w-3" />
                 Home
@@ -246,30 +240,27 @@ export function RoleLoginView({ role }: { role: Role }) {
           </div>
 
           {/* Main Login Card */}
-          <section className="rounded-[2rem] border border-slate-200 bg-white p-7 shadow-[0_24px_70px_rgba(20,43,74,.10)] sm:p-10">
-            {/* Header Badge */}
+          <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_18px_48px_rgba(15,31,56,.07)] sm:p-7">
             <div className="flex items-center justify-between gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wider ${theme.badgePillClass}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${theme.badgePillClass}`}
               >
                 <BadgeIcon className="h-3.5 w-3.5" />
                 {theme.badgeLabel}
               </span>
-
-              <span className="text-[11px] font-bold text-slate-400">
+              <span className="text-[11px] font-semibold text-slate-400">
                 Single-Role Portal
               </span>
             </div>
 
-            <h2 className="mt-4 text-3xl font-black tracking-tight text-ink sm:text-4xl">
+            <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-[#0F1F38]">
               {theme.cardTitle}
             </h2>
-            <p className="mt-2.5 max-w-md text-sm leading-6 text-muted sm:text-base">
+            <p className="mt-1 text-xs leading-5 text-slate-500">
               {theme.cardSubtitle}
             </p>
 
-            {/* Login Form with hidden expectedRole for strict credential enforcement */}
-            <div className="mt-8">
+            <div className="mt-5">
               <LoginForm
                 expectedRole={role}
                 buttonClassName={theme.buttonClass}
@@ -277,41 +268,38 @@ export function RoleLoginView({ role }: { role: Role }) {
             </div>
 
             {/* Portal Switcher */}
-            <div className="mt-8 border-t border-slate-100 pt-5">
-              <p className="text-xs font-bold text-slate-500">
-                Need a different portal? Switch to:
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {otherRoles.map((r) => (
-                  <Link
-                    key={r.role}
-                    href={r.url}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-                  >
-                    {r.label}
-                    <ArrowUpRight className="h-3 w-3 text-slate-400" />
-                  </Link>
-                ))}
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold text-slate-500">
+                  Switch portal:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {otherRoles.map((r) => (
+                    <Link
+                      key={r.role}
+                      href={r.url}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
+                    >
+                      {r.label}
+                      <ArrowUpRight className="h-3 w-3 text-slate-400" />
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           </section>
 
-          {/* Public Links Footer */}
-          <footer className="mt-8 border-t border-slate-200 pt-6">
-            <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-muted">
-              {publicLinks.map(([label, href]) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="transition hover:text-brand hover:underline"
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
-            <p className="mt-4 flex items-center gap-1 text-xs text-muted">
-              © Cart2Class <ArrowUpRight className="h-3.5 w-3.5" /> Public information and support
-            </p>
+          {/* Compact Single-Line Footer */}
+          <footer className="mt-4 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-[11px] font-semibold text-slate-400">
+            {publicLinks.map(([label, href]) => (
+              <Link
+                key={href}
+                href={href}
+                className="transition hover:text-brand hover:underline"
+              >
+                {label}
+              </Link>
+            ))}
           </footer>
         </div>
       </section>

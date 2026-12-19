@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import { AlertCircle, Building2, ClipboardCheck, School, UsersRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SubmitButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BarcodeExportButton, BulkQrSheetButton, QrExportButton } from "@/components/shared/code-export";
 import { publishMission, reviewMissionFormAction } from "./workflow-actions";
@@ -37,7 +38,7 @@ export async function AdminSectionView({ slug, supabase }: { slug: string; supab
       const rows = (data ?? []) as Row[];
       if (slug === "reviews") {
         const submitted = rows.filter((row) => row.status !== "published" && (row.sharing_status === "submitted" || row.sharing_status === "under_review"));
-        return <div className="space-y-4">{submitted.length ? submitted.map((row) => <article className="panel p-5" key={text(row.id)}><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-extrabold">{text(row.title)}</h2><p className="mt-1 text-sm text-muted">v{text(row.current_version)} · {text(row.estimated_minutes)} min</p></div><Badge tone="amber">{text(row.sharing_status)}</Badge></div><p className="mt-3 text-sm text-muted">{text(row.description)}</p><form action={reviewMissionFormAction} className="mt-4 grid gap-3 md:grid-cols-[11rem_1fr_auto]"><input type="hidden" name="missionId" value={text(row.id)} /><select name="decision" className="h-10 rounded-lg border bg-white px-3 text-sm"><option value="approved">Approve for publishing</option><option value="changes_requested">Request changes</option><option value="rejected">Reject</option></select><input name="feedback" className="h-10 rounded-lg border px-3 text-sm" placeholder="Review feedback" /><button className="rounded-lg bg-navy px-3 py-2 text-sm font-bold text-white">Save decision</button></form></article>) : <EmptyState title="No submitted missions" description="Teacher submissions will appear here for review." />}</div>;
+        return <div className="space-y-4">{submitted.length ? submitted.map((row) => <article className="panel p-5" key={text(row.id)}><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-extrabold">{text(row.title)}</h2><p className="mt-1 text-sm text-muted">v{text(row.current_version)} · {text(row.estimated_minutes)} min</p></div><Badge tone="amber">{text(row.sharing_status)}</Badge></div><p className="mt-3 text-sm text-muted">{text(row.description)}</p><form action={reviewMissionFormAction} className="mt-4 grid gap-3 md:grid-cols-[11rem_1fr_auto]"><input type="hidden" name="missionId" value={text(row.id)} /><select name="decision" className="h-10 rounded-lg border bg-white px-3 text-sm"><option value="approved">Approve for publishing</option><option value="changes_requested">Request changes</option><option value="rejected">Reject</option></select><input name="feedback" className="h-10 rounded-lg border px-3 text-sm" placeholder="Review feedback" /><SubmitButton className="rounded-lg bg-navy px-3 py-2 text-sm font-bold text-white">Save decision</SubmitButton></form></article>) : <EmptyState title="No submitted missions" description="Teacher submissions will appear here for review." />}</div>;
       }
       const eligible = rows.filter((row) => row.status === "published" && (row.sharing_status === "approved" || row.sharing_status === "featured"));
       const columns = [
@@ -60,7 +61,7 @@ export async function AdminSectionView({ slug, supabase }: { slug: string; supab
               {row.sharing_status === "approved" && row.status !== "published" && (
                 <form action={publishMission}>
                   <input type="hidden" name="missionId" value={text(row.id)} />
-                  <button className="rounded-lg bg-navy px-2 py-1.5 text-xs font-bold text-white">Publish</button>
+                  <SubmitButton className="rounded-lg bg-navy px-2 py-1.5 text-xs font-bold text-white">Publish</SubmitButton>
                 </form>
               )}
               {row.status === "published" && (row.sharing_status === "approved" || row.sharing_status === "featured") && (

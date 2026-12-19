@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Badge } from "@/components/ui/badge";
+import { SubmitButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BarcodeExportButton, BulkQrSheetButton, QrExportButton } from "@/components/shared/code-export";
 import { ImageUploadField } from "@/components/shared/image-upload-field";
@@ -61,9 +62,9 @@ function StudentForm({ classes, student }: { classes: Classroom[]; student?: Stu
           helpText="Optional · Max 5MB"
         />
       </div>
-      <button className="w-fit rounded-lg bg-navy px-3 py-2 text-sm font-bold text-white">
+      <SubmitButton className="w-fit rounded-lg bg-navy px-3 py-2 text-sm font-bold text-white">
         {student ? "Save student" : "Add student"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }
@@ -103,63 +104,69 @@ export async function TeacherStudentManageView({ supabase }: { supabase: Supabas
             <>
               <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {roster.map((student) => (
-                  <article className="panel p-5 space-y-3" key={student.id}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <EntityAvatar
-                          src={student.avatar_url}
-                          alt={label(student)}
-                          kind="student"
-                          size="md"
-                          shape="circle"
-                        />
-                        <div>
-                          <h2 className="font-extrabold text-lg text-ink">{label(student)}</h2>
-                          <p className="text-xs text-muted">
-                            {names.get(student.class_id ?? "") ?? "Unassigned"} · Grade {student.grade_level}
-                          </p>
+                  <article className="panel flex flex-col justify-between p-5 gap-4" key={student.id}>
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <EntityAvatar
+                            src={student.avatar_url}
+                            alt={label(student)}
+                            kind="student"
+                            size="md"
+                            shape="circle"
+                          />
+                          <div className="min-w-0">
+                            <h2 className="truncate font-extrabold text-base text-ink">{label(student)}</h2>
+                            <p className="truncate text-xs text-muted">
+                              {names.get(student.class_id ?? "") ?? "Unassigned"} · Grade {student.grade_level}
+                            </p>
+                          </div>
                         </div>
+                        <Badge tone={student.is_active ? "green" : "slate"}>
+                          {student.is_active ? "Active" : "Inactive"}
+                        </Badge>
                       </div>
-                      <Badge tone={student.is_active ? "green" : "slate"}>
-                        {student.is_active ? "Active" : "Inactive"}
-                      </Badge>
+
+                      <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs">
+                        <span className="font-semibold text-slate-500">Invite Code</span>
+                        <code className="font-mono font-bold text-brand">
+                          {student.parent_invite_code || "Pending"}
+                        </code>
+                      </div>
                     </div>
 
-                    {student.parent_invite_code && (
-                      <div className="bg-slate-50 p-2.5 rounded-lg border text-xs">
-                        <span className="text-muted font-bold block mb-1">Parent Invite Code:</span>
-                        <code className="font-mono font-bold text-brand">{student.parent_invite_code}</code>
-                      </div>
-                    )}
+                    <div className="space-y-2.5 border-t border-slate-100 pt-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {student.is_active ? (
+                          <QrExportButton
+                            type="student"
+                            target={{
+                              id: student.id,
+                              label: label(student),
+                              subtitle: `${names.get(student.class_id ?? "") ?? "Class"} · Grade ${student.grade_level}`
+                            }}
+                          />
+                        ) : (
+                          <span className="text-xs text-slate-400">Inactive card</span>
+                        )}
 
-                    {student.is_active && (
-                      <div className="mt-2">
-                        <QrExportButton
-                          type="student"
-                          target={{
-                            id: student.id,
-                            label: label(student),
-                            subtitle: `${names.get(student.class_id ?? "") ?? "Class"} · Grade ${student.grade_level}`
-                          }}
-                        />
+                        {student.is_active && (
+                          <form action={deactivateTeacherStudent}>
+                            <input type="hidden" name="studentId" value={student.id} />
+                            <SubmitButton className="h-7 rounded-md border border-rose-200 bg-rose-50 px-2.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">
+                              Deactivate
+                            </SubmitButton>
+                          </form>
+                        )}
                       </div>
-                    )}
 
-                    <details className="rounded-xl border bg-slate-50 p-3">
-                      <summary className="cursor-pointer text-xs font-bold text-brand">Edit student</summary>
-                      <div className="mt-3">
-                        <StudentForm classes={classrooms} student={student} />
-                      </div>
-                    </details>
-
-                    {student.is_active && (
-                      <form action={deactivateTeacherStudent} className="pt-2">
-                        <input type="hidden" name="studentId" value={student.id} />
-                        <button className="text-xs font-bold text-red-700 hover:underline">
-                          Deactivate student access
-                        </button>
-                      </form>
-                    )}
+                      <details className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+                        <summary className="cursor-pointer text-xs font-semibold text-brand">Edit student</summary>
+                        <div className="mt-3">
+                          <StudentForm classes={classrooms} student={student} />
+                        </div>
+                      </details>
+                    </div>
                   </article>
                 ))}
               </section>
@@ -191,7 +198,7 @@ export async function TeacherStudentManageView({ supabase }: { supabase: Supabas
                   <p className="mt-1 text-sm text-muted">
                     Print or preview scannable Code128 barcodes for in-class learning or supermarket field trips.
                   </p>
-                  <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {missionProducts.map((p) => (
                       <BarcodeExportButton
                         key={p.id}

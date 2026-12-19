@@ -9,6 +9,7 @@ import type { Profile, Role } from "@/types/domain";
 import { SidebarNavigation } from "./sidebar-navigation";
 import { BrandLogo, BrandName } from "@/components/shared/brand-logo";
 import { PortalHeaderActions } from "./portal-header-actions";
+import { SubmitButton } from "@/components/ui/button";
 
 export function PortalShell({
   children,
@@ -88,13 +89,13 @@ export function PortalShell({
 
           <form action={logout}>
             <input type="hidden" name="role" value={role} />
-            <button
-              type="submit"
+            <SubmitButton
+              loadingText="Signing out…"
               className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200/90 bg-white text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </aside>
@@ -141,13 +142,13 @@ export function PortalShell({
             <div className="shrink-0 border-t border-slate-200/80 bg-[#FAFBFD] p-3">
               <form action={logout}>
                 <input type="hidden" name="role" value={role} />
-                <button
-                  type="submit"
+                <SubmitButton
+                  loadingText="Signing out…"
                   className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Sign out
-                </button>
+                </SubmitButton>
               </form>
             </div>
           </aside>

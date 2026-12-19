@@ -378,12 +378,39 @@ export function AdminManagementView({
                   </label>
                   <label className="text-xs font-bold">
                     Classroom Assignment
-                    <select required name="classId" className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal">
-                      <option value="">{selectedTeacherSchoolId ? "Select classroom..." : "Select a school first..."}</option>
-                      {teacherClassOptions.filter((classroom) => classroom.is_active).map((classroom) => (
-                        <option key={classroom.id} value={classroom.id}>{classroom.name} (Grade {classroom.grade_level})</option>
-                      ))}
-                    </select>
+                    {(() => {
+                      const activeTeacherClasses = teacherClassOptions.filter((classroom) => classroom.is_active);
+                      const hasSchool = Boolean(selectedTeacherSchoolId);
+                      const emptyForSchool = hasSchool && activeTeacherClasses.length === 0;
+                      return (
+                        <>
+                          <select
+                            required
+                            name="classId"
+                            disabled={!hasSchool || emptyForSchool}
+                            className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal disabled:bg-slate-50 disabled:text-slate-500"
+                          >
+                            <option value="">
+                              {!hasSchool
+                                ? "Select a school first..."
+                                : emptyForSchool
+                                  ? "No classroom found for this school"
+                                  : "Select classroom..."}
+                            </option>
+                            {activeTeacherClasses.map((classroom) => (
+                              <option key={classroom.id} value={classroom.id}>
+                                {classroom.name} (Grade {classroom.grade_level})
+                              </option>
+                            ))}
+                          </select>
+                          {emptyForSchool && (
+                            <span className="mt-1 block text-[11px] font-medium text-amber-700">
+                              No classrooms found for this school. Create a classroom under Schools &amp; Classes first.
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </label>
                 </>
               )}
@@ -459,12 +486,24 @@ export function AdminManagementView({
               <GradeLevelSelect name="gradeLevel" defaultValue="0" />
               <label className="text-xs font-bold">
                 Classroom
-                <select required name="classId" className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal">
-                  <option value="">Select classroom...</option>
+                <select
+                  required
+                  name="classId"
+                  disabled={classes.length === 0}
+                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal disabled:bg-slate-50 disabled:text-slate-500"
+                >
+                  <option value="">
+                    {classes.length === 0 ? "No classroom found" : "Select classroom..."}
+                  </option>
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
+                {classes.length === 0 && (
+                  <span className="mt-1 block text-[11px] font-medium text-amber-700">
+                    No classrooms found yet. Add a school and classroom first.
+                  </span>
+                )}
               </label>
               <label className="text-xs font-bold">
                 Parent / Guardian <span className="font-normal text-muted">(optional)</span>
@@ -925,8 +964,18 @@ export function AdminManagementView({
                     </label>
                     <label className="block">
                       Classroom assignment
-                      <select required name="classId" defaultValue={editingUser.assigned_class_id || ""} className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal">
-                        <option value="">Select classroom...</option>
+                      <select
+                        required
+                        name="classId"
+                        defaultValue={editingUser.assigned_class_id || ""}
+                        disabled={classes.filter((classroom) => classroom.is_active).length === 0}
+                        className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal disabled:bg-slate-50 disabled:text-slate-500"
+                      >
+                        <option value="">
+                          {classes.filter((classroom) => classroom.is_active).length === 0
+                            ? "No classroom found"
+                            : "Select classroom..."}
+                        </option>
                         {classes.filter((classroom) => classroom.is_active).map((classroom) => (
                           <option key={classroom.id} value={classroom.id}>{classroom.school_name} · {classroom.name}</option>
                         ))}

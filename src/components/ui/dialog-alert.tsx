@@ -79,16 +79,31 @@ export function ConfirmDeleteModal({
   title?: string;
   message?: string;
   targetLabel?: string;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   onCancel: () => void;
   confirmButtonText?: string;
 }) {
   const [mounted, setMounted] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) setConfirming(false);
+  }, [isOpen]);
+
   if (!isOpen || !mounted) return null;
+
+  async function handleConfirm() {
+    if (confirming) return;
+    setConfirming(true);
+    try {
+      await onConfirm();
+    } finally {
+      setConfirming(false);
+    }
+  }
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center bg-navy/80 backdrop-blur-md p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
@@ -109,12 +124,13 @@ export function ConfirmDeleteModal({
         </p>
 
         <div className="flex justify-end gap-3 pt-3 border-t">
-          <Button type="button" variant="secondary" onClick={onCancel} className="font-bold text-xs h-9 px-4">
+          <Button type="button" variant="secondary" disabled={confirming} onClick={onCancel} className="font-bold text-xs h-9 px-4">
             Cancel
           </Button>
           <Button
             type="button"
-            onClick={onConfirm}
+            loading={confirming}
+            onClick={handleConfirm}
             className="bg-rose-600 hover:bg-rose-700 text-white font-black text-xs h-9 px-4 shadow-sm transition"
           >
             {confirmButtonText}

@@ -612,6 +612,7 @@ export function PortalHeaderActions({
                 <div className="flex gap-3 pt-3 border-t border-slate-200">
                   <Button
                     type="submit"
+                    loading={isSaving}
                     disabled={isSaving}
                     className="flex-1 bg-[#0F2440] hover:bg-slate-800 text-white font-semibold h-10 rounded-lg"
                   >

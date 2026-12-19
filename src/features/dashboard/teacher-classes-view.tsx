@@ -165,7 +165,7 @@ export function TeacherClassesView({
                 </div>
                 <BulkQrSheetButton
                   type="student"
-                  label="Print Class QR Sheet"
+                  label="Class QR Sheet"
                   targets={classStudents.map((st) => ({
                     id: st.id,
                     label: `${st.first_name} ${st.last_initial ?? ""}`.trim(),
@@ -211,18 +211,18 @@ export function TeacherClassesView({
               </div>
 
               {/* Leaderboard & Participants Reset Action */}
-              <div className="pt-3 border-t flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5 text-xs text-muted">
-                  <Users className="h-4 w-4 text-brand" />
-                  <span className="font-medium">Participant & Leaderboard Controls</span>
+              <div className="pt-3 border-t flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs text-muted min-w-0">
+                  <Users className="h-3.5 w-3.5 text-brand shrink-0" />
+                  <span className="font-medium truncate">Leaderboard Controls</span>
                 </div>
                 <Button
                   type="button"
                   variant="secondary"
                   onClick={() => setConfirmResetClass({ id: c.id, name: c.name })}
-                  className="h-8 px-3 text-xs font-bold text-rose-700 hover:text-rose-800 hover:bg-rose-50 border border-rose-200 transition shadow-2xs"
+                  className="h-7 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold text-rose-700 hover:text-rose-800 hover:bg-rose-50 border border-rose-200 whitespace-nowrap"
                 >
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset Leaderboard & Participants
+                  <RotateCcw className="mr-1 h-3 w-3" /> Reset Leaderboard
                 </Button>
               </div>
             </article>
