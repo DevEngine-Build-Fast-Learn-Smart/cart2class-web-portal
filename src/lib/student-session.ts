@@ -15,11 +15,12 @@ export function readQrToken(value: unknown, expectedHost: string) {
   if (typeof value !== "string" || value.length > 2048) {
     throw new StudentSessionError("A valid Cart2Class code is required.", 400);
   }
-  if (value.startsWith("c2c.") || value.startsWith("c2c-")) return value;
+  const trimmed = value.trim();
+  if (trimmed.startsWith("c2c.") || trimmed.startsWith("c2c-")) return trimmed;
   try {
-    const url = new URL(value);
+    const url = new URL(trimmed);
     if (url.protocol !== "cart2class:" || url.hostname !== expectedHost) throw new Error();
-    const token = url.searchParams.get("token");
+    const token = url.searchParams.get("token")?.trim();
     if (!token?.startsWith("c2c.") && !token?.startsWith("c2c-")) throw new Error();
     return token;
   } catch {

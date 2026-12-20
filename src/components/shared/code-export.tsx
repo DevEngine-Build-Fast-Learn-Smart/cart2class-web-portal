@@ -434,34 +434,13 @@ export function QrExportButton({
       const body = await response.json();
       setPending(false);
       if (!response.ok) {
-        // Fallback for demo records
-        const fallbackPayload =
-          type === "store"
-            ? `cart2class://check-in/${target.id}?token=c2c_store_verified`
-            : type === "student"
-            ? `c2c-card:v1:stu_${safeName(target.label)}`
-            : `cart2class://mission/${target.id}?token=c2c_mission_verified`;
-        setCode({
-          payload: fallbackPayload,
-          label: target.label,
-          subtitle: target.subtitle,
-          expiresAt: null,
-          reference: target.id.slice(0, 8)
-        });
+        setError(body?.error || "Could not generate QR code. Please try again.");
         return;
       }
       setCode(body);
     } catch {
       setPending(false);
-      // Fallback preview
-      const fallbackPayload = `cart2class://${type}/${target.id}?token=demo_auth`;
-      setCode({
-        payload: fallbackPayload,
-        label: target.label,
-        subtitle: target.subtitle,
-        expiresAt: null,
-        reference: target.id.slice(0, 8)
-      });
+      setError("Network error while generating QR code. Please try again.");
     }
   };
 
@@ -618,10 +597,10 @@ export function BarcodeExportButton({
           format: symbology,
           displayValue: true,
           width: 3,
-          height: 120,
+          height: 140,
           margin: 24,
           background: "#ffffff",
-          lineColor: "#142B4A"
+          lineColor: "#000000"
         });
         setImage(canvas.toDataURL("image/png"));
       })
@@ -646,11 +625,11 @@ export function BarcodeExportButton({
           {subtitle && <p className="truncate text-[11px] text-slate-500">{subtitle}</p>}
         </div>
       )}
-      <div className="flex items-center justify-center rounded-lg border border-slate-100 bg-slate-50/70 px-2 py-2">
+      <div className="flex items-center justify-center rounded-lg border border-slate-100 bg-white px-3 py-3">
         <img
           src={image}
           alt={`Barcode ${value}`}
-          className="h-16 w-auto max-w-full object-contain"
+          className="h-24 w-auto max-w-full object-contain"
         />
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-1.5">
