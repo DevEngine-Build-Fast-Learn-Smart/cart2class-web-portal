@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { roles, type Role } from "@/types/domain";
 import { getAuthenticatedContext } from "@/lib/permissions/access";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { roleLoginUrls } from "@/lib/constants/roles";
 import { RoleLoginView } from "@/features/authentication/role-login-view";
 import { RoleAccountSwitchView } from "@/features/authentication/role-account-switch-view";
@@ -265,6 +266,7 @@ export default async function PortalPage({
           : Promise.resolve({ data: [] as any[] })
         : supabase.from("stores").select("id,name,is_active").order("name");
 
+    const metricsClient = createAdminClient();
     const [
       { data: products },
       { data: rawMissionProducts },
@@ -295,16 +297,16 @@ export default async function PortalPage({
       studentsQuery,
       classesQuery,
       storesQuery,
-      supabase.from("student_device_sessions").select("student_id,created_at"),
-      supabase.from("store_checkin_events").select("store_id,occurred_at"),
+      metricsClient.from("student_device_sessions").select("student_id,created_at"),
+      metricsClient.from("store_checkin_events").select("store_id,occurred_at"),
       supabase
         .from("mission_attempts")
         .select("id,assignment_id,started_at,status"),
       supabase.from("mission_assignments").select("id,mission_id"),
-      supabase
+      metricsClient
         .from("mission_runs")
         .select("mission_id,products_scanned,updated_at"),
-      supabase
+      metricsClient
         .from("audit_logs")
         .select("action,entity_id,metadata,created_at")
         .in("action", [
