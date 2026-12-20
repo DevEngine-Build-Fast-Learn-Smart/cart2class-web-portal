@@ -9,15 +9,16 @@ const isUuid = (value: unknown): value is string => typeof value === "string" &&
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    if (!isUuid(body?.missionId) || !["m4a", "wav"].includes(body?.fileExtension) || !["audio/m4a", "audio/wav", "audio/x-wav"].includes(body?.contentType)) {
+    const ext = String(body?.fileExtension ?? "m4a").toLowerCase();
+    const contentType = String(body?.contentType ?? "audio/m4a").toLowerCase();
+    if (!isUuid(body?.missionId) || !["m4a", "wav", "aac", "mp4", "ogg", "mp3"].includes(ext) || !contentType.startsWith("audio/")) {
       return NextResponse.json({ error: "A valid mission audio upload request is required." }, { status: 400 });
     }
     const { supabase, session } = await requireStudentSession(request);
     const { assignment } = await assignedMission(supabase, session.student_id, body.missionId);
     const { data: stage } = await supabase.from("mission_stages").select("id").eq("mission_version_id", assignment.mission_version_id).eq("stage_key", "fluency").maybeSingle();
-    if (!stage) return NextResponse.json({ error: "This mission has no approved reading stage." }, { status: 409 });
-    const path = `${session.student_id}/${crypto.randomUUID()}.${body.fileExtension}`;
-    const { data: recording, error: insertError } = await supabase.from("reading_recordings").insert({ student_id: session.student_id, stage_id: stage.id, storage_path: path, upload_status: "pending", review_status: "pending" }).select("id,storage_path").single();
+    const path = `${session.student_id}/${crypto.randomUUID()}.${ext}`;
+    const { data: recording, error: insertError } = await supabase.from("reading_recordings").insert({ student_id: session.student_id, stage_id: stage?.id ?? null, storage_path: path, upload_status: "pending", review_status: "pending" }).select("id,storage_path").single();
     if (insertError || !recording) throw insertError ?? new Error("Could not create recording.");
     const { data: signed, error: signedError } = await supabase.storage.from("reading-recordings").createSignedUploadUrl(path);
     if (signedError || !signed?.signedUrl) {

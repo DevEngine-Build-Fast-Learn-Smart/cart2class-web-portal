@@ -25,6 +25,7 @@ import { MissionBuilderStartView } from "@/features/missions/mission-builder-sta
 import { MissionLibraryView } from "@/features/missions/mission-library-view";
 import { QrBarcodeManagementView } from "@/features/dashboard/qr-barcode-management-view";
 import { AssetLibraryView } from "@/features/dashboard/asset-library-view";
+import { LeaderboardManagementView } from "@/features/dashboard/leaderboard-management-view";
 
 type Row = Record<string, any>;
 
@@ -105,6 +106,87 @@ export default async function PortalPage({
         role={role}
         displayName={access.profile.display_name}
         {...data}
+      />
+    );
+  } else if (
+    currentSlug === "leaderboard" &&
+    (role === "admin" || role === "teacher")
+  ) {
+    let myClassIds: string[] | null = null;
+    if (role === "teacher") {
+      const { data: tLinks } = await supabase
+        .from("teacher_class_assignments")
+        .select("class_id")
+        .eq("teacher_user_id", access.profile.id)
+        .eq("is_active", true);
+      myClassIds = (tLinks ?? []).map((t) => t.class_id);
+    }
+
+    const [
+      { data: classes },
+      { data: students },
+      { data: missions },
+      { data: assignments },
+      { data: attempts },
+      { data: rewardGoals },
+    ] = await Promise.all([
+      role === "teacher"
+        ? myClassIds && myClassIds.length > 0
+          ? supabase.from("classes").select("id,name,grade_level").in("id", myClassIds).order("name")
+          : Promise.resolve({ data: [] as Row[] })
+        : supabase.from("classes").select("id,name,grade_level").order("name"),
+      role === "teacher"
+        ? myClassIds && myClassIds.length > 0
+          ? supabase
+              .from("students")
+              .select("id,first_name,last_initial,grade_level,class_id,avatar_url,is_active")
+              .in("class_id", myClassIds)
+              .eq("is_active", true)
+              .order("first_name")
+          : Promise.resolve({ data: [] as Row[] })
+        : supabase
+            .from("students")
+            .select("id,first_name,last_initial,grade_level,class_id,avatar_url,is_active")
+            .eq("is_active", true)
+            .order("first_name"),
+      role === "teacher"
+        ? supabase
+            .from("missions")
+            .select("id,title")
+            .eq("creator_user_id", access.profile.id)
+            .order("title")
+        : supabase.from("missions").select("id,title").order("title"),
+      role === "teacher"
+        ? myClassIds && myClassIds.length > 0
+          ? supabase.from("mission_assignments").select("id,mission_id,class_id").in("class_id", myClassIds)
+          : Promise.resolve({ data: [] as Row[] })
+        : supabase.from("mission_assignments").select("id,mission_id,class_id"),
+      supabase
+        .from("mission_attempts")
+        .select("id,student_id,assignment_id,status,stars_earned,started_at,completed_at")
+        .order("started_at", { ascending: false }),
+      role === "teacher"
+        ? myClassIds && myClassIds.length > 0
+          ? supabase.from("reward_goals").select("id,class_id,title,current_stars,target_stars,status").in("class_id", myClassIds)
+          : Promise.resolve({ data: [] as Row[] })
+        : supabase.from("reward_goals").select("id,class_id,title,current_stars,target_stars,status"),
+    ]);
+
+    const allowedStudentIds = new Set((students ?? []).map((s) => s.id));
+    const scopedAttempts =
+      role === "teacher"
+        ? (attempts ?? []).filter((a) => allowedStudentIds.has(a.student_id))
+        : (attempts ?? []);
+
+    content = (
+      <LeaderboardManagementView
+        role={role}
+        classes={classes ?? []}
+        students={students ?? []}
+        missions={missions ?? []}
+        assignments={assignments ?? []}
+        attempts={scopedAttempts}
+        rewardGoals={rewardGoals ?? []}
       />
     );
   } else if (

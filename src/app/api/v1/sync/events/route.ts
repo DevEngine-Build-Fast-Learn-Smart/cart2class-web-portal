@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 
 import { assignedMission, StudentMissionError } from "@/lib/student-mission";
 import { requireStudentSession, StudentSessionError } from "@/lib/student-session";
 
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+const deterministicUuid = (seed: string) => {
+  const h = crypto.createHash("sha256").update(seed).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+};
 
 export async function POST(request: Request) {
   try {
@@ -21,19 +26,29 @@ export async function POST(request: Request) {
     const { data: existing } = await supabase.from("sync_events_log").select("event_id,student_id").eq("event_id", event.id).maybeSingle();
     if (existing) {
       if (existing.student_id !== session.student_id) return NextResponse.json({ error: "This event is not owned by this student." }, { status: 403 });
-      return NextResponse.json({ eventId: event.id, serverAcknowledged: true, duplicate: true });
+      // Progress events reuse a stable latest-snapshot ID (studentId:missionId:progress),
+      // so NEVER skip them as duplicates — only deduplicate one-shot mission/recording events.
+      if (event.kind !== "progress") {
+        return NextResponse.json({ eventId: event.id, serverAcknowledged: true, duplicate: true });
+      }
     }
     const progress = payload.progress ?? {};
-    const complete = event.kind === "mission" && progress.complete === true;
+    const stageNum = Number.isInteger(progress.stage) ? progress.stage : 0;
+    const complete =
+      progress.complete === true ||
+      stageNum >= 4 ||
+      event.kind === "mission";
     const { data: mission } = await supabase.from("missions").select("stars").eq("id", assignment.mission_id).maybeSingle();
     if (!mission) throw new StudentMissionError("The assigned mission is no longer available.", 404);
-    const { error: eventError } = await supabase.from("sync_events_log").insert({ event_id: event.id, student_id: session.student_id, kind: event.kind });
-    if (eventError) throw eventError;
+    if (!existing) {
+      const { error: eventError } = await supabase.from("sync_events_log").insert({ event_id: event.id, student_id: session.student_id, kind: event.kind });
+      if (eventError && eventError.code !== "23505") throw eventError;
+    }
     const run = {
       student_id: session.student_id,
       mission_id: assignment.mission_id,
       store_id: payload.storeId ?? null,
-      stage: Number.isInteger(progress.stage) ? progress.stage + 1 : 1,
+      stage: stageNum + 1,
       checked_in: progress.checkedIn === true,
       complete,
       stars_earned: complete ? mission.stars : 0,
@@ -47,9 +62,10 @@ export async function POST(request: Request) {
     const { error: runError } = await supabase.from("mission_runs").upsert(run, { onConflict: "student_id,mission_id" });
     if (runError) throw runError;
 
-    // Sync into mission_attempts so Teacher, Parent, and Admin portals update in real time
+    // Track whether this student already completed this mission so we only award class stars once
+    let newlyCompleted = false;
     try {
-      const attemptClientEventId = `${session.student_id}:${assignment.mission_id}`;
+      const attemptClientEventId = deterministicUuid(`${session.student_id}:${assignment.mission_id}`);
       const isRealAssignment = isUuid(assignment.id);
       const { data: existingAttempt } = await supabase
         .from("mission_attempts")
@@ -59,6 +75,7 @@ export async function POST(request: Request) {
 
       const alreadyCompleted = existingAttempt?.status === "completed";
       const finalComplete = complete || alreadyCompleted;
+      newlyCompleted = complete && !alreadyCompleted;
 
       await supabase.from("mission_attempts").upsert(
         {
@@ -100,7 +117,7 @@ export async function POST(request: Request) {
         }
       }
     }
-    if (complete) {
+    if (newlyCompleted) {
       const { data: reward } = await supabase
         .from("reward_goals")
         .select("id,current_stars,target_stars")
