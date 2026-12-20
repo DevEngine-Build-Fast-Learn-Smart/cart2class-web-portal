@@ -44,19 +44,47 @@ export async function POST(request: Request) {
       const { error: eventError } = await supabase.from("sync_events_log").insert({ event_id: event.id, student_id: session.student_id, kind: event.kind });
       if (eventError && eventError.code !== "23505") throw eventError;
     }
+
+    // For recording-only events, only attach recording metadata to mission_runs
+    // without overwriting stage, answers, or completion state.
+    if (event.kind === "recording") {
+      const storagePath = typeof payload.storagePath === "string" ? payload.storagePath : null;
+      const recSeconds = Number.isInteger(payload.seconds) ? payload.seconds : null;
+      if (storagePath) {
+        await supabase
+          .from("mission_runs")
+          .update({
+            recording_storage_path: storagePath,
+            ...(recSeconds !== null ? { recording_seconds: recSeconds } : {}),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("student_id", session.student_id)
+          .eq("mission_id", assignment.mission_id);
+      }
+      return NextResponse.json({ eventId: event.id, serverAcknowledged: true, duplicate: false });
+    }
+
+    const { data: existingRun } = await supabase
+      .from("mission_runs")
+      .select("complete,stars_earned,completed_at,recording_storage_path,recording_seconds")
+      .eq("student_id", session.student_id)
+      .eq("mission_id", assignment.mission_id)
+      .maybeSingle();
+
+    const finalRunComplete = complete || existingRun?.complete === true;
     const run = {
       student_id: session.student_id,
       mission_id: assignment.mission_id,
       store_id: payload.storeId ?? null,
-      stage: stageNum + 1,
+      stage: finalRunComplete ? 5 : stageNum + 1,
       checked_in: progress.checkedIn === true,
-      complete,
-      stars_earned: complete ? mission.stars : 0,
+      complete: finalRunComplete,
+      stars_earned: finalRunComplete ? Math.max(existingRun?.stars_earned ?? 0, mission.stars) : 0,
       answers_json: typeof progress.answers === "object" && progress.answers ? progress.answers : {},
       products_scanned: Array.isArray(progress.productIds) ? progress.productIds : [],
-      recording_seconds: Number.isInteger(progress.recordingSeconds) ? progress.recordingSeconds : null,
-      recording_storage_path: typeof payload.storagePath === "string" ? payload.storagePath : null,
-      completed_at: complete ? payload.completedAt ?? new Date().toISOString() : null,
+      recording_seconds: Number.isInteger(progress.recordingSeconds) ? progress.recordingSeconds : (existingRun?.recording_seconds ?? null),
+      recording_storage_path: typeof payload.storagePath === "string" ? payload.storagePath : (existingRun?.recording_storage_path ?? null),
+      completed_at: finalRunComplete ? (existingRun?.completed_at ?? payload.completedAt ?? new Date().toISOString()) : null,
       updated_at: new Date().toISOString(),
     };
     const { error: runError } = await supabase.from("mission_runs").upsert(run, { onConflict: "student_id,mission_id" });
