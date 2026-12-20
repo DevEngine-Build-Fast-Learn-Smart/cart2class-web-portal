@@ -33,6 +33,7 @@ export async function POST(request: Request) {
     await admin.from("mission_attempts").delete().neq("id", "00000000-0000-0000-0000-000000000000");
     await admin.from("mission_runs").delete().neq("id", "00000000-0000-0000-0000-000000000000");
     await admin.from("reward_goals").update({ current_stars: 0 }).neq("id", "00000000-0000-0000-0000-000000000000");
+    await admin.from("classes").update({ confirmed_stars: 0 }).neq("id", "00000000-0000-0000-0000-000000000000");
     return NextResponse.json({ success: true, scope: "all" });
   }
 
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
     await admin.from("mission_runs").delete().in("student_id", studentIds);
   }
   await admin.from("reward_goals").update({ current_stars: 0 }).eq("class_id", classId);
+  await admin.from("classes").update({ confirmed_stars: 0 }).eq("id", classId);
 
   return NextResponse.json({ success: true, scope: "class", classId });
 }

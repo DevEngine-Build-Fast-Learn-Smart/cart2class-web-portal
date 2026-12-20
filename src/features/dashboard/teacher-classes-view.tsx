@@ -231,8 +231,8 @@ export function TeacherClassesView({
               const classStudents = students.filter((s) => s.class_id === c.id);
               const activeAssignment = assignments.find((a) => a.class_id === c.id);
               const classReward = rewardGoals.find((rg) => rg.class_id === c.id);
-              const currentStars = c.confirmed_stars ?? classReward?.current_stars ?? 0;
-              const targetStars = c.target_stars ?? classReward?.target_stars ?? 100;
+              const currentStars = Math.max(Number(classReward?.current_stars ?? 0), Number(c.confirmed_stars ?? 0));
+              const targetStars = Number(classReward?.target_stars ?? c.target_stars ?? 100);
               const pct = Math.min(100, Math.round((currentStars / Math.max(targetStars, 1)) * 100));
 
               return (

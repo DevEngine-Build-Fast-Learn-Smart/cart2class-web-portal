@@ -127,10 +127,15 @@ export async function POST(request: Request) {
         .limit(1)
         .maybeSingle();
       if (reward) {
+        const nextStars = Math.min(reward.current_stars + mission.stars, reward.target_stars);
         await supabase
           .from("reward_goals")
-          .update({ current_stars: Math.min(reward.current_stars + mission.stars, reward.target_stars) })
+          .update({ current_stars: nextStars })
           .eq("id", reward.id);
+        await supabase
+          .from("classes")
+          .update({ confirmed_stars: nextStars })
+          .eq("id", classId);
       } else {
         await supabase.from("reward_goals").insert({
           class_id: classId,
@@ -141,6 +146,10 @@ export async function POST(request: Request) {
           target_stars: 100,
           status: "active",
         });
+        await supabase
+          .from("classes")
+          .update({ confirmed_stars: mission.stars })
+          .eq("id", classId);
       }
     }
 
