@@ -153,8 +153,8 @@ export async function createNewMission(formData: FormData) {
       current_version: 1,
       opens_at: opensAt ? new Date(opensAt).toISOString() : null,
       expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
-      passage: title,
-      passage_detail: description || `Welcome to ${title}!`
+      passage: null,
+      passage_detail: null
     })
     .select("*")
     .single();
@@ -206,12 +206,12 @@ export async function createNewMission(formData: FormData) {
       mission_version_id: newVersion.id,
       stage_key: "fluency",
       stage_order: 3,
-      title: title,
-      prompt_text: "Read the passage aloud.",
-      passage_text: description || `Welcome to the grocery store! Look for fresh and healthy foods. Each item helps you grow strong and learn new words.`,
-      instructions: "Read aloud clearly into your device microphone.",
+      title: "",
+      prompt_text: "",
+      passage_text: null,
+      instructions: null,
       recording_enabled: true,
-      duration_seconds: 45
+      duration_seconds: null
     },
     {
       mission_version_id: newVersion.id,
@@ -233,68 +233,7 @@ export async function createNewMission(formData: FormData) {
     return { error: stagesErr?.message || "Failed to create mission stages." };
   }
 
-  const stageByKey = new Map(createdStages.map((s) => [s.stage_key, s.id]));
-
-  // 4. Seed starter sound question
-  const stage1Id = stageByKey.get("phonemic_awareness");
-  if (stage1Id) {
-    await adminClient.from("mission_questions").insert({
-      stage_id: stage1Id,
-      question_order: 1,
-      question_type: "picture_choice",
-      prompt_text: "Which one starts with /a/?",
-      spoken_prompt: "Which word begins with the sound ah?",
-      hint_text: "Listen: ah, ah, apple.",
-      answer_config: {
-        correct: "apple",
-        options: ["apple", "banana", "carrot", "corn"],
-        optionImages: {
-          apple: "/assets/images/apple.svg",
-          banana: "/assets/images/banana.svg",
-          carrot: "/assets/images/carrot.svg",
-          corn: "/assets/images/corn.svg"
-        }
-      },
-      skill_tags: ["phonemic_awareness"]
-    });
-  }
-
-  // 5. Seed starter product
-  await adminClient.from("mission_products").insert({
-    mission_id: newMission.id,
-    name: "Fresh Apples",
-    description: "Crisp sweet red apples in produce",
-    barcode: "C2CAPPLE001",
-    image_asset: "assets/images/apple.svg",
-    price_cents: 149,
-    currency: "USD",
-    weight_grams: 400,
-    package_size: "1 lb bag",
-    instructions: "Find fresh apples in the produce section and scan the barcode label.",
-    order_index: 1,
-    is_available: true
-  });
-
-  // 6. Seed starter math question
-  const stage4Id = stageByKey.get("math");
-  if (stage4Id) {
-    await adminClient.from("mission_questions").insert({
-      stage_id: stage4Id,
-      question_order: 1,
-      question_type: "math",
-      question_kind: "priceLess",
-      prompt_text: "Which item costs less?",
-      spoken_prompt: "Which grocery item costs less?",
-      hint_text: "Compare the prices.",
-      answer_config: {
-        correct: "corn ($0.89)",
-        options: ["corn ($0.89)", "apples ($1.49)"]
-      },
-      skill_tags: ["math", "priceLess"]
-    });
-  }
-
-  // 7. Assign mission to selected classrooms and individual students
+  // Assign mission to selected classrooms and individual students
   let finalClassIds = [...classIds];
   if (studentIds.length > 0) {
     const { data: assignedStudents } = await adminClient.from("students").select("class_id").in("id", studentIds);

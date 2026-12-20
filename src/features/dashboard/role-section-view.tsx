@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QrExportButton } from "@/components/shared/code-export";
 import { AudioPlayer } from "@/components/ui/audio-player";
+import { TeacherRecordingsClientView } from "./teacher-recordings-client-view";
 import { createMission, reviewRecording, submitMission, transitionReward, updateStoreProfile } from "./workflow-actions";
 
 const studentLabel = (student: { first_name: string; last_initial: string | null }) => `${student.first_name} ${student.last_initial ?? ""}`.trim();
@@ -41,56 +42,16 @@ export async function RoleSectionView({ role, slug, supabase }: { role: "parent"
       );
       const names = new Map((students ?? []).map((student) => [student.id, studentLabel(student)]));
       return (
-        <main className="page-shell">
-          <p className="eyebrow">Teacher portal</p>
-          <h1 className="mt-1 text-3xl font-black text-navy">Reading reviews</h1>
-          <p className="mt-2 text-[15px] leading-relaxed text-muted">Review private student reading audio submissions from supermarket aisle fluency practice.</p>
-          <section className="mt-7 space-y-4">
-            {recordingsWithUrls?.length ? (
-              recordingsWithUrls.map((recording) => (
-                <article className="panel p-6 bg-white border shadow-xs" key={recording.id}>
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <h2 className="text-lg font-black text-navy">{names.get(recording.student_id) ?? "Authorized learner"}</h2>
-                      <p className="mt-1 text-xs font-bold text-muted">Recorded {date(recording.recorded_at)} · Passage Fluency</p>
-                    </div>
-                    <Badge tone={recording.review_status === "reviewed" ? "green" : "amber"}>{recording.review_status}</Badge>
-                  </div>
-
-                  {/* Audio Player */}
-                  <div className="my-4">
-                    <AudioPlayer
-                      src={recording.playback_url || "/sample-reading-recording.wav"}
-                      title="Student Reading Audio Recording"
-                    />
-                  </div>
-                  <form action={reviewRecording} className="mt-5 grid gap-3">
-                    <input type="hidden" name="recordingId" value={recording.id} />
-                    <label className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Teacher Feedback & Guidance</label>
-                    <textarea
-                      name="feedback"
-                      defaultValue={recording.reviewer_feedback ?? ""}
-                      rows={3}
-                      className="rounded-xl border border-line bg-white p-3.5 text-sm font-medium text-ink shadow-2xs focus:border-brand focus:ring-1 focus:ring-brand"
-                      placeholder="Add constructive encouraging feedback for this learner's pronunciation and fluency..."
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <label className="flex items-center gap-2 text-sm font-bold text-slate-700 cursor-pointer">
-                        <input name="requestAnother" type="checkbox" className="h-4 w-4 rounded border-line text-brand focus:ring-brand" />
-                        Request another practice recording
-                      </label>
-                      <SubmitButton className="rounded-xl bg-navy px-4 py-2 text-xs font-black text-white hover:bg-slate-800 transition shadow-sm">
-                        Save review decision
-                      </SubmitButton>
-                    </div>
-                  </form>
-                </article>
-              ))
-            ) : (
-              <EmptyState title="No recordings to review" description="Authorized submissions will appear here." />
-            )}
-          </section>
-        </main>
+        <TeacherRecordingsClientView
+          recordings={recordingsWithUrls.map((rec) => ({
+            id: rec.id,
+            student_name: names.get(rec.student_id) ?? "Student",
+            review_status: rec.review_status,
+            reviewer_feedback: rec.reviewer_feedback,
+            recorded_at: rec.recorded_at,
+            playback_url: rec.playback_url || "/sample-reading-recording.wav",
+          }))}
+        />
       );
     }
     const { data: missions } = await supabase.from("missions").select("id,title,description,status,sharing_status,current_version,estimated_minutes,grade_min,grade_max").order("updated_at", { ascending: false }); return <main className="page-shell"><p className="eyebrow">Teacher portal</p><h1 className="mt-1 text-3xl font-extrabold">Mission workspace</h1><p className="mt-2 text-sm text-muted">Create a four-stage draft, then submit it for administrative review. QR export is available only after approval and publication.</p><details className="panel mt-7 p-5"><summary className="cursor-pointer font-extrabold">Create mission draft</summary><form action={createMission} className="mt-5 grid gap-3 md:grid-cols-2"><label className="text-sm font-bold md:col-span-2">Title<input required name="title" minLength={3} className="mt-1 block h-10 w-full rounded-lg border px-3 font-normal" /></label><label className="text-sm font-bold md:col-span-2">Description<textarea name="description" rows={3} className="mt-1 block w-full rounded-lg border p-3 font-normal" /></label><label className="text-sm font-bold">Minimum grade<select name="gradeMin" defaultValue="0" className="mt-1 block h-10 w-full rounded-lg border px-3 font-normal"><option value="0">Kindergarten</option><option value="1">Grade 1</option><option value="2">Grade 2</option></select></label><label className="text-sm font-bold">Maximum grade<select name="gradeMax" defaultValue="2" className="mt-1 block h-10 w-full rounded-lg border px-3 font-normal"><option value="0">Kindergarten</option><option value="1">Grade 1</option><option value="2">Grade 2</option></select></label><label className="text-sm font-bold">Minutes<input name="minutes" type="number" min="1" max="60" defaultValue="12" className="mt-1 block h-10 w-full rounded-lg border px-3 font-normal" /></label><SubmitButton className="w-fit self-end rounded-lg bg-navy px-3 py-2 text-sm font-bold text-white">Create draft</SubmitButton></form></details><section className="mt-6 space-y-4">{missions?.length ? missions.map((mission) => <article className="panel p-5" key={mission.id}><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-extrabold">{mission.title}</h2><p className="mt-1 text-sm text-muted">v{mission.current_version} · {mission.estimated_minutes} min · {mission.sharing_status}</p></div><Badge tone={mission.status === "published" ? "green" : mission.sharing_status === "submitted" ? "amber" : "blue"}>{mission.status}</Badge></div><p className="mt-3 text-sm text-muted">{mission.description}</p>{mission.sharing_status === "private" && <form action={async (fd) => { await submitMission(fd); }} className="mt-4"><input type="hidden" name="missionId" value={mission.id} /><SubmitButton className="rounded-lg border border-brand px-3 py-2 text-sm font-bold text-brand">Submit for review</SubmitButton></form>}{mission.status === "published" && ["approved", "featured"].includes(mission.sharing_status) && <div className="mt-4"><QrExportButton type="mission" target={{ id: mission.id, label: mission.title, subtitle: `Grades ${mission.grade_min}–${mission.grade_max} · Mission v${mission.current_version}` }} /></div>}</article>) : <EmptyState title="No missions yet" description="Create a mission draft to start the approval workflow." />}</section></main>;

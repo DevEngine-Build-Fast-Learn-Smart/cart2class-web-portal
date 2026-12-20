@@ -206,7 +206,7 @@ export async function createPortalUser(formData: FormData) {
     }
   });
 
-  refresh("/admin/users", "/admin");
+  refresh("/admin/users", "/admin/students", "/admin");
   return { success: true };
 }
 
@@ -319,7 +319,7 @@ export async function updatePortalUser(formData: FormData) {
     }
   });
 
-  refresh("/admin/users", "/admin");
+  refresh("/admin/users", "/admin/students", "/admin");
   return { success: true };
 }
 
@@ -335,7 +335,7 @@ export async function deletePortalUser(formData: FormData) {
   await adminClient.from("profiles").update({ account_status: "disabled" }).eq("id", userId);
   await adminClient.auth.admin.deleteUser(userId);
 
-  refresh("/admin/users", "/admin");
+  refresh("/admin/users", "/admin/students", "/admin");
   return { success: true };
 }
 
@@ -446,7 +446,7 @@ export async function createAdminStudent(formData: FormData) {
     }
   });
 
-  refresh("/admin/users", "/admin/schools", "/teacher/students", "/admin");
+  refresh("/admin/users", "/admin/students", "/admin/schools", "/admin/classes", "/teacher/students", "/admin");
   return { success: true };
 }
 
@@ -460,7 +460,7 @@ export async function deleteAdminStudent(formData: FormData) {
   await adminClient.from("students").update({ is_active: false }).eq("id", studentId);
   await adminClient.from("student_qr_credentials").update({ is_active: false }).eq("student_id", studentId);
 
-  refresh("/admin/users", "/teacher/students", "/admin");
+  refresh("/admin/users", "/admin/students", "/teacher/students", "/admin");
   return { success: true };
 }
 
@@ -542,7 +542,7 @@ export async function createSchool(formData: FormData) {
     }
   });
 
-  refresh("/admin/schools", "/admin");
+  refresh("/admin/schools", "/admin/classes", "/admin");
   return { success: true };
 }
 
@@ -571,7 +571,7 @@ export async function createClass(formData: FormData) {
     is_active: true
   });
 
-  refresh("/admin/schools", "/admin");
+  refresh("/admin/schools", "/admin/classes", "/admin");
   return { success: true };
 }
 
@@ -757,7 +757,7 @@ export async function updateSchool(formData: FormData) {
     }
   });
 
-  refresh("/admin/schools", "/admin");
+  refresh("/admin/schools", "/admin/classes", "/admin");
   return { success: true };
 }
 
@@ -770,7 +770,7 @@ export async function deleteSchool(formData: FormData) {
 
   const adminClient = createAdminClient();
   await adminClient.from("schools").update({ is_active: false }).eq("id", schoolId);
-  refresh("/admin/schools", "/admin");
+  refresh("/admin/schools", "/admin/classes", "/admin");
   return { success: true };
 }
 
@@ -799,7 +799,7 @@ export async function updateClass(formData: FormData) {
   }).eq("id", classId);
 
   if (error) return { error: error.message };
-  refresh("/admin/schools", "/admin");
+  refresh("/admin/schools", "/admin/classes", "/admin");
   return { success: true };
 }
 
@@ -812,7 +812,7 @@ export async function deleteClass(formData: FormData) {
 
   const adminClient = createAdminClient();
   await adminClient.from("classes").update({ is_active: false }).eq("id", classId);
-  refresh("/admin/schools", "/admin");
+  refresh("/admin/schools", "/admin/classes", "/admin");
   return { success: true };
 }
 
@@ -972,7 +972,7 @@ export async function updateAdminStudent(formData: FormData) {
     }
   });
 
-  refresh("/admin/users", "/teacher/students", "/admin");
+  refresh("/admin/users", "/admin/students", "/teacher/students", "/admin");
   return { success: true };
 }
 
@@ -1002,7 +1002,7 @@ export async function linkStudentToParent(formData: FormData) {
   );
 
   if (error) return { error: error.message };
-  refresh("/admin/users", "/parent/children", "/parent", "/admin");
+  refresh("/admin/users", "/admin/students", "/parent/children", "/parent", "/admin");
   return { success: true };
 }
 
@@ -1024,7 +1024,7 @@ export async function unlinkStudentFromParent(formData: FormData) {
   });
 
   if (error) return { error: error.message };
-  refresh("/admin/users", "/parent/children", "/parent", "/admin");
+  refresh("/admin/users", "/admin/students", "/parent/children", "/parent", "/admin");
   return { success: true };
 }
 

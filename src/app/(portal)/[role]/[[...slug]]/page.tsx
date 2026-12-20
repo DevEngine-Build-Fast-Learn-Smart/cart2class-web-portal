@@ -461,7 +461,7 @@ export default async function PortalPage({
       />
     );
   } else if (role === "admin") {
-    if (["users", "schools", "stores", "reports"].includes(currentSlug)) {
+    if (["users", "students", "schools", "classes", "stores", "reports"].includes(currentSlug)) {
       const [
         { data: profiles },
         { data: memberships },
@@ -619,7 +619,7 @@ export default async function PortalPage({
             ? `${assignedSchoolId ? schoolNameById.get(assignedSchoolId) ?? "School" : "Unassigned school"} · ${assignedClassId ? className.get(assignedClassId) ?? "Classroom" : "Unassigned classroom"}`
             : role === "store"
               ? (resolvedStores ?? []).find((store) => store.id === assignedStoreId)?.name ?? "Unassigned store"
-              : role === "parent" ? "Linked learners managed below" : "Organization administrator",
+              : role === "parent" ? "Linked learners managed in Students" : "Organization administrator",
         };
       });
 

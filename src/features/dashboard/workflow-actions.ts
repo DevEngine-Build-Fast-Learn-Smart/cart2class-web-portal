@@ -182,8 +182,34 @@ export async function markStoreNotificationRead(formData: FormData) {
 export async function saveStoreProduct(formData: FormData) {
   const access = await requireRole("store"); if (access.unavailable || !access.supabase) return;
   const price = String(formData.get("price") ?? "").trim();
-  await access.supabase.rpc("save_store_product_listing", { p_store_id: String(formData.get("storeId") ?? ""), p_listing_id: String(formData.get("listingId") ?? "").trim() || null, p_name: String(formData.get("name") ?? ""), p_barcode: String(formData.get("barcode") ?? ""), p_category: String(formData.get("category") ?? ""), p_description: String(formData.get("description") ?? ""), p_brand: String(formData.get("brand") ?? ""), p_sku: String(formData.get("sku") ?? ""), p_price: price ? Number(price) : null, p_currency: String(formData.get("currency") ?? "USD"), p_package_size: String(formData.get("packageSize") ?? ""), p_weight_text: String(formData.get("weight") ?? ""), p_image_path: String(formData.get("imagePath") ?? ""), p_is_available: formData.get("isAvailable") === "on" });
-  refresh("/store/products");
+  const imageFile = formData.get("imageFile") as File | null;
+  const imageUrl = String(formData.get("imagePath") ?? "").trim();
+
+  const imgRes = await processImageUpload({
+    file: imageFile,
+    url: imageUrl,
+    folder: "products",
+    fileNamePrefix: "prd"
+  });
+  const resolvedImagePath = imgRes.url !== undefined ? (imgRes.url ?? "") : imageUrl;
+
+  await access.supabase.rpc("save_store_product_listing", {
+    p_store_id: String(formData.get("storeId") ?? ""),
+    p_listing_id: String(formData.get("listingId") ?? "").trim() || null,
+    p_name: String(formData.get("name") ?? ""),
+    p_barcode: String(formData.get("barcode") ?? ""),
+    p_category: String(formData.get("category") ?? ""),
+    p_description: String(formData.get("description") ?? ""),
+    p_brand: String(formData.get("brand") ?? ""),
+    p_sku: String(formData.get("sku") ?? ""),
+    p_price: price ? Number(price) : null,
+    p_currency: String(formData.get("currency") ?? "USD"),
+    p_package_size: String(formData.get("packageSize") ?? ""),
+    p_weight_text: String(formData.get("weight") ?? ""),
+    p_image_path: resolvedImagePath,
+    p_is_available: formData.get("isAvailable") === "on"
+  });
+  refresh("/store/products", "/store/barcodes");
 }
 
 export async function archiveStoreProduct(formData: FormData) {

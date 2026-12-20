@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Upload, Link2, Image as ImageIcon, CheckCircle2, Trash2, Plus, Sparkles, X } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Upload, Link2, Image as ImageIcon, CheckCircle2, Trash2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadOptionImage } from "@/features/dashboard/mission-builder-actions";
 
@@ -13,10 +13,12 @@ type OptionItem = {
 
 type Row = Record<string, any>;
 
+const DEFAULT_EMPTY_OPTIONS = ["", "", "", ""];
+
 export function OptionPictureManager({
-  initialOptions = ["banana", "apple", "carrot", "milk"],
+  initialOptions = DEFAULT_EMPTY_OPTIONS,
   initialOptionImages = {},
-  initialCorrect = "banana",
+  initialCorrect = "",
   mediaAssets = [],
   missionId = "general"
 }: {
@@ -26,46 +28,43 @@ export function OptionPictureManager({
   mediaAssets?: Row[];
   missionId?: string;
 }) {
-  const [items, setItems] = useState<OptionItem[]>(() => {
-    return initialOptions.map((opt, idx) => ({
+  const buildItems = (opts: string[], imgs: Record<string, string>) =>
+    (opts.length > 0 ? opts : DEFAULT_EMPTY_OPTIONS).map((opt, idx) => ({
       id: `opt-${idx}-${Date.now()}`,
       label: opt,
-      imageUrl: initialOptionImages[opt] || ""
+      imageUrl: opt ? imgs[opt] || "" : ""
     }));
-  });
 
-  const [correct, setCorrect] = useState<string>(initialCorrect || initialOptions[0] || "banana");
+  const resolveCorrectIdx = (opts: string[], corr: string) => {
+    if (!corr) return 0;
+    const found = opts.findIndex((o) => o === corr);
+    return found >= 0 ? found : 0;
+  };
+
+  const [items, setItems] = useState<OptionItem[]>(() =>
+    buildItems(initialOptions, initialOptionImages)
+  );
+  const [correctIndex, setCorrectIndex] = useState<number>(() =>
+    resolveCorrectIdx(initialOptions, initialCorrect)
+  );
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
   const [showUrlInputIdx, setShowUrlInputIdx] = useState<number | null>(null);
-  const fileInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  // Update when props change (e.g. when teacher clicks "Edit" on a different question)
   useEffect(() => {
-    setItems(
-      initialOptions.map((opt, idx) => ({
-        id: `opt-${idx}-${Date.now()}`,
-        label: opt,
-        imageUrl: initialOptionImages[opt] || ""
-      }))
-    );
-    setCorrect(initialCorrect || initialOptions[0] || "banana");
+    setItems(buildItems(initialOptions, initialOptionImages));
+    setCorrectIndex(resolveCorrectIdx(initialOptions, initialCorrect));
   }, [initialOptions, initialOptionImages, initialCorrect]);
 
   const handleLabelChange = (index: number, newLabel: string) => {
-    const oldLabel = items[index].label;
-    const updated = [...items];
-    updated[index].label = newLabel;
-    setItems(updated);
-
-    if (correct === oldLabel) {
-      setCorrect(newLabel);
-    }
+    setItems((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, label: newLabel } : item))
+    );
   };
 
   const handleImageUrlChange = (index: number, newUrl: string) => {
-    const updated = [...items];
-    updated[index].imageUrl = newUrl;
-    setItems(updated);
+    setItems((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, imageUrl: newUrl } : item))
+    );
   };
 
   const handleFileUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,30 +89,22 @@ export function OptionPictureManager({
   };
 
   const addOption = () => {
-    const nextIdx = items.length + 1;
-    const newLabel = `Option ${nextIdx}`;
-    setItems([
-      ...items,
-      {
-        id: `opt-${Date.now()}`,
-        label: newLabel,
-        imageUrl: ""
-      }
+    setItems((prev) => [
+      ...prev,
+      { id: `opt-${Date.now()}`, label: "", imageUrl: "" }
     ]);
   };
 
   const removeOption = (index: number) => {
-    if (items.length <= 1) return;
-    const itemToRemove = items[index];
-    const filtered = items.filter((_, i) => i !== index);
-    setItems(filtered);
-
-    if (correct === itemToRemove.label && filtered.length > 0) {
-      setCorrect(filtered[0].label);
-    }
+    if (items.length <= 2) return;
+    setItems((prev) => prev.filter((_, i) => i !== index));
+    setCorrectIndex((prev) => {
+      if (prev === index) return 0;
+      if (prev > index) return prev - 1;
+      return prev;
+    });
   };
 
-  // Compile option data for hidden inputs
   const optionsList = items.map((it) => it.label.trim()).filter(Boolean);
   const optionImagesMap: Record<string, string> = {};
   for (const it of items) {
@@ -121,114 +112,108 @@ export function OptionPictureManager({
       optionImagesMap[it.label.trim()] = it.imageUrl.trim();
     }
   }
+  const correctValue = items[correctIndex]?.label.trim() || optionsList[0] || "";
 
-  // Filter image media assets from library
   const imageAssets = mediaAssets.filter(
-    (a) => a.content_type?.startsWith("image") || a.asset_path?.endsWith(".svg") || a.asset_path?.endsWith(".png")
+    (a) =>
+      a.content_type?.startsWith("image") ||
+      a.asset_path?.endsWith(".svg") ||
+      a.asset_path?.endsWith(".png")
   );
 
+  const placeholderHints = ["e.g. banana", "e.g. apple", "e.g. carrot", "e.g. milk"];
+
   return (
-    <div className="space-y-4 md:col-span-2 rounded-2xl border-2 border-brand/20 bg-blue-50/20 p-5">
-      {/* Hidden inputs submitted with the parent form */}
+    <div className="space-y-2.5 rounded-xl border border-slate-200/90 bg-[#FAFBFD] p-3">
       <input type="hidden" name="options" value={optionsList.join(", ")} />
       <input type="hidden" name="optionImagesJson" value={JSON.stringify(optionImagesMap)} />
-      <input type="hidden" name="correct" value={correct} />
+      <input type="hidden" name="correct" value={correctValue} />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-3">
-        <div>
-          <h4 className="text-sm font-black text-navy flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-brand" /> Kid-Friendly Picture Choices
-          </h4>
-          <p className="text-xs text-muted mt-0.5">
-            Young children tap picture cards in the iPad app. Upload or link an image for each choice below.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          Answer Choices
+        </h4>
         <Button
           type="button"
           variant="secondary"
           onClick={addOption}
-          className="text-xs font-bold h-8 bg-white border-brand/30 text-brand hover:bg-brand hover:text-white"
+          className="h-6 bg-white px-2 text-[11px] font-semibold text-navy hover:bg-slate-50"
         >
-          <Plus className="mr-1 h-3.5 w-3.5" /> Add Choice
+          <Plus className="mr-1 h-3 w-3" /> Add Choice
         </Button>
       </div>
 
-      {/* Option Cards Grid */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         {items.map((item, idx) => {
-          const isCorrect = correct === item.label;
+          const isCorrect = correctIndex === idx;
 
           return (
             <div
               key={item.id}
-              className={`panel p-4 rounded-xl border transition relative ${
+              className={`rounded-lg border p-2.5 transition ${
                 isCorrect
-                  ? "border-emerald-500 bg-white ring-2 ring-emerald-500/20 shadow-sm"
-                  : "border-line bg-white hover:border-slate-300"
+                  ? "border-emerald-500 bg-white ring-1 ring-emerald-500/20"
+                  : "border-slate-200/90 bg-white hover:border-slate-300"
               }`}
             >
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-2.5">
                 {/* Image Preview / Upload Box */}
-                <div className="relative h-20 w-20 shrink-0 rounded-xl border-2 border-dashed border-line bg-slate-50 overflow-hidden grid place-items-center">
+                <div className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50">
                   {item.imageUrl ? (
                     <>
                       <img
                         src={item.imageUrl}
-                        alt={item.label}
+                        alt={item.label || `Choice ${idx + 1}`}
                         className="h-full w-full object-contain p-1"
                         onError={(e) => {
-                          // Fallback to placeholder if broken link
                           (e.target as HTMLElement).style.display = "none";
                         }}
                       />
                       <button
                         type="button"
                         onClick={() => handleImageUrlChange(idx, "")}
-                        className="absolute top-1 right-1 h-5 w-5 rounded-full bg-navy/80 text-white flex items-center justify-center hover:bg-rose-600 transition"
-                        title="Remove Image"
+                        className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-navy/80 text-white hover:bg-rose-600"
+                        title="Remove image"
                       >
-                        <X className="h-3 w-3" />
+                        <X className="h-2.5 w-2.5" />
                       </button>
                     </>
                   ) : uploadingIdx === idx ? (
-                    <div className="text-[10px] font-bold text-brand animate-pulse text-center p-1">
-                      Uploading...
-                    </div>
+                    <span className="text-[10px] font-semibold text-brand animate-pulse">...</span>
                   ) : (
                     <label
-                      htmlFor={`file-upload-${idx}`}
-                      className="cursor-pointer grid place-items-center text-center p-1 text-muted hover:text-brand transition"
-                      title="Upload local picture"
+                      htmlFor={`file-upload-${item.id}`}
+                      className="grid cursor-pointer place-items-center p-1 text-center text-slate-400 hover:text-brand"
+                      title="Upload picture"
                     >
-                      <ImageIcon className="h-6 w-6 text-slate-400" />
-                      <span className="text-[10px] font-bold mt-1 text-slate-500">Add Pic</span>
+                      <ImageIcon className="h-5 w-5" />
+                      <span className="mt-0.5 text-[10px] font-semibold">Photo</span>
                     </label>
                   )}
                 </div>
 
-                {/* Hidden File Input */}
                 <input
-                  id={`file-upload-${idx}`}
+                  id={`file-upload-${item.id}`}
                   type="file"
                   accept="image/svg+xml,image/png,image/jpeg,image/webp"
                   className="hidden"
                   onChange={(e) => handleFileUpload(idx, e)}
                 />
 
-                {/* Option Text and Settings */}
-                <div className="flex-1 min-w-0 space-y-2">
+                {/* Text & Controls */}
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-extrabold uppercase text-muted">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Choice #{idx + 1}
                     </span>
                     {items.length > 2 && (
                       <button
                         type="button"
                         onClick={() => removeOption(idx)}
-                        className="text-slate-400 hover:text-rose-600 transition p-0.5"
-                        title="Delete choice"
+                        className="p-0.5 text-slate-400 hover:text-rose-600"
+                        title="Remove choice"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3" />
                       </button>
                     )}
                   </div>
@@ -238,15 +223,14 @@ export function OptionPictureManager({
                     required
                     value={item.label}
                     onChange={(e) => handleLabelChange(idx, e.target.value)}
-                    placeholder="e.g. banana"
-                    className="h-9 w-full rounded-lg border border-line bg-slate-50/70 px-2.5 text-xs font-bold text-ink focus:border-brand focus:bg-white focus:outline-none"
+                    placeholder={placeholderHints[idx] ?? `Choice ${idx + 1}`}
+                    className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                   />
 
-                  {/* Image Options: Upload, Paste URL, or Media Library */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <label
-                      htmlFor={`file-upload-${idx}`}
-                      className="cursor-pointer inline-flex items-center gap-1 text-[11px] font-bold text-brand bg-blue-50 hover:bg-blue-100 rounded-md px-2 py-0.5 transition"
+                      htmlFor={`file-upload-${item.id}`}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
                     >
                       <Upload className="h-3 w-3" /> File
                     </label>
@@ -254,7 +238,7 @@ export function OptionPictureManager({
                     <button
                       type="button"
                       onClick={() => setShowUrlInputIdx(showUrlInputIdx === idx ? null : idx)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md px-2 py-0.5 transition"
+                      className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200"
                     >
                       <Link2 className="h-3 w-3" /> Link
                     </button>
@@ -264,7 +248,7 @@ export function OptionPictureManager({
                         onChange={(e) => {
                           if (e.target.value) handleImageUrlChange(idx, e.target.value);
                         }}
-                        className="text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md px-1.5 py-0.5 border-none cursor-pointer"
+                        className="cursor-pointer rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200"
                         defaultValue=""
                       >
                         <option value="" disabled>Library</option>
@@ -277,38 +261,32 @@ export function OptionPictureManager({
                     )}
                   </div>
 
-                  {/* Optional Inline URL input */}
                   {showUrlInputIdx === idx && (
-                    <div className="pt-1 animate-in fade-in">
-                      <input
-                        type="url"
-                        placeholder="Paste image URL (https://...)"
-                        value={item.imageUrl}
-                        onChange={(e) => handleImageUrlChange(idx, e.target.value)}
-                        className="h-7 w-full rounded border border-line bg-white px-2 text-[11px] font-mono text-muted focus:border-brand focus:outline-none"
-                      />
-                    </div>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={item.imageUrl}
+                      onChange={(e) => handleImageUrlChange(idx, e.target.value)}
+                      className="h-7 w-full rounded border border-slate-200 bg-white px-2 font-mono text-[11px] text-slate-600 focus:border-blue-600 focus:outline-none"
+                    />
                   )}
 
-                  {/* Correct Answer Selector */}
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setCorrect(item.label)}
-                      className={`inline-flex items-center gap-1.5 text-xs font-black transition ${
-                        isCorrect ? "text-emerald-700" : "text-muted hover:text-ink"
+                  <button
+                    type="button"
+                    onClick={() => setCorrectIndex(idx)}
+                    className={`inline-flex items-center gap-1.5 pt-0.5 text-xs font-semibold transition ${
+                      isCorrect ? "text-emerald-700" : "text-slate-500 hover:text-[#0F1F38]"
+                    }`}
+                  >
+                    <span
+                      className={`grid h-3.5 w-3.5 place-items-center rounded-full border ${
+                        isCorrect ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white"
                       }`}
                     >
-                      <span
-                        className={`grid h-4 w-4 place-items-center rounded-full border ${
-                          isCorrect ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-400 bg-white"
-                        }`}
-                      >
-                        {isCorrect && <CheckCircle2 className="h-3 w-3" />}
-                      </span>
-                      {isCorrect ? "Correct Answer ⭐" : "Mark as Correct"}
-                    </button>
-                  </div>
+                      {isCorrect && <CheckCircle2 className="h-2.5 w-2.5" />}
+                    </span>
+                    {isCorrect ? "Correct Answer" : "Mark as Correct"}
+                  </button>
                 </div>
               </div>
             </div>
@@ -318,4 +296,3 @@ export function OptionPictureManager({
     </div>
   );
 }
-

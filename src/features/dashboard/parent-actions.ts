@@ -57,7 +57,7 @@ export async function linkChildWithInviteCode(formData: FormData) {
     return { error: linkErr.message || "Could not link child." };
   }
 
-  refresh("/parent/children", "/parent/progress", "/parent/recordings", "/parent", "/admin/users");
+  refresh("/parent/children", "/parent/progress", "/parent/recordings", "/parent", "/admin/users", "/admin/students");
   return { success: true, studentName: student.first_name };
 }
 

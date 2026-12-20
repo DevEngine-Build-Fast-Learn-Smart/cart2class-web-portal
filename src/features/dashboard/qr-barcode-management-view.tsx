@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import {
   QrCode,
   Barcode,
-  School,
+  GraduationCap,
   Building2,
   Search,
   Plus,
@@ -12,15 +12,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Sparkles,
-  Layers,
-  Flame,
-  Activity,
-  ArrowUpDown,
-  Filter,
-  Check,
-  Zap,
-  Clock
+  X
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,8 +23,7 @@ import {
 } from "@/components/shared/code-export";
 import {
   createQuickProductBarcode,
-  deleteProductBarcode,
-  recordCodeScanAction
+  deleteProductBarcode
 } from "./barcode-actions";
 
 type ProductBarcodeItem = {
@@ -78,26 +69,8 @@ type StoreQrItem = {
   last_used_at?: string | null;
 };
 
-function formatRelativeTime(dateString?: string | null) {
-  if (!dateString) return "Never used";
-  try {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffSecs = Math.floor(diffMs / 1000);
-    const diffMins = Math.floor(diffSecs / 60);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffSecs < 60) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays === 1) return "Yesterday";
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  } catch (_) {
-    return "Recently";
-  }
+function formatGrade(grade: number) {
+  return grade === 0 ? "Grade K" : `Grade ${grade}`;
 }
 
 export function QrBarcodeManagementView({
@@ -115,101 +88,49 @@ export function QrBarcodeManagementView({
 }) {
   const [activeTab, setActiveTab] = useState<"all" | "products" | "missions" | "students" | "stores">("all");
   const [search, setSearch] = useState("");
-  const [usageFilter, setUsageFilter] = useState<"all" | "used" | "unused">("all");
-  const [sortBy, setSortBy] = useState<"most_used" | "recent" | "alpha" | "default">("most_used");
   const [showAddModal, setShowAddModal] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [scanningCodeId, setScanningCodeId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  // Calculate high-level usage totals
-  const totalProductScans = products.reduce((acc, p) => acc + (p.usage_count || 0), 0);
-  const totalMissionLaunches = missions.reduce((acc, m) => acc + (m.usage_count || 0), 0);
-  const totalStudentLogins = students.reduce((acc, s) => acc + (s.usage_count || 0), 0);
-  const totalStoreCheckins = stores.reduce((acc, st) => acc + (st.usage_count || 0), 0);
-  const grandTotalScans = totalProductScans + totalMissionLaunches + totalStudentLogins + totalStoreCheckins;
-
-  const scannedProductsCount = products.filter((p) => (p.usage_count || 0) > 0).length;
-
-  // Search filter
   const q = search.trim().toLowerCase();
 
-  const applyFilters = <T extends { usage_count?: number; last_used_at?: string | null; name?: string; title?: string }>(
-    items: T[],
-    textMatch: (item: T) => boolean
-  ): T[] => {
-    let result = items.filter((item) => {
-      if (q && !textMatch(item)) return false;
-      const count = item.usage_count || 0;
-      if (usageFilter === "used" && count === 0) return false;
-      if (usageFilter === "unused" && count > 0) return false;
-      return true;
-    });
-
-    if (sortBy === "most_used") {
-      result.sort((a, b) => (b.usage_count || 0) - (a.usage_count || 0));
-    } else if (sortBy === "recent") {
-      result.sort((a, b) => {
-        const timeA = a.last_used_at ? new Date(a.last_used_at).getTime() : 0;
-        const timeB = b.last_used_at ? new Date(b.last_used_at).getTime() : 0;
-        return timeB - timeA;
-      });
-    } else if (sortBy === "alpha") {
-      result.sort((a, b) => {
-        const nameA = (a.name || a.title || "").toLowerCase();
-        const nameB = (b.name || b.title || "").toLowerCase();
-        return nameA.localeCompare(nameB);
-      });
-    }
-
-    return result;
-  };
-
-  const filteredProducts = applyFilters(products, (p) =>
-    p.name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q)
+  const filteredProducts = products.filter(
+    (p) => !q || p.name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q)
+  );
+  const filteredMissions = missions.filter(
+    (m) => !q || m.title.toLowerCase().includes(q) || `mission ${m.number}`.includes(q)
+  );
+  const filteredStudents = students.filter(
+    (s) => !q || s.name.toLowerCase().includes(q) || s.room.toLowerCase().includes(q)
+  );
+  const filteredStores = stores.filter(
+    (st) => !q || st.name.toLowerCase().includes(q)
   );
 
-  const filteredMissions = applyFilters(missions, (m) =>
-    m.title.toLowerCase().includes(q) || `mission ${m.number}`.includes(q)
-  );
+  const allCount =
+    filteredProducts.length +
+    filteredMissions.length +
+    (role !== "store" ? filteredStudents.length : 0) +
+    filteredStores.length;
 
-  const filteredStudents = applyFilters(students, (s) =>
-    s.name.toLowerCase().includes(q) || s.room.toLowerCase().includes(q)
-  );
+  const visibleCount =
+    activeTab === "all"
+      ? allCount
+      : activeTab === "products"
+        ? filteredProducts.length
+        : activeTab === "missions"
+          ? filteredMissions.length
+          : activeTab === "students"
+            ? filteredStudents.length
+            : filteredStores.length;
 
-  const filteredStores = applyFilters(stores, (st) =>
-    st.name.toLowerCase().includes(q)
-  );
-
-  const totalCount =
-    filteredProducts.length + filteredMissions.length + filteredStudents.length + filteredStores.length;
-
-  const handleTestScan = (codeType: "product" | "mission" | "student" | "store", codeId: string, label: string) => {
-    setScanningCodeId(codeId);
-    setToast(null);
-    startTransition(async () => {
-      const fd = new FormData();
-      fd.append("codeType", codeType);
-      fd.append("codeId", codeId);
-      fd.append("codeLabel", label);
-
-      const res = await recordCodeScanAction(fd);
-      setScanningCodeId(null);
-      if (res?.error) {
-        setToast({ type: "error", message: res.error });
-      } else {
-        setToast({
-          type: "success",
-          message: `Recorded test scan for "${label}"! Usage counter incremented.`
-        });
-      }
-    });
-  };
-
-  const handleDeleteBarcode = (barcode: string, missionProductId?: string | null, productId?: string | null, name?: string) => {
-    if (!confirm(`Are you sure you want to delete the barcode for "${name || barcode}"?`)) {
-      return;
-    }
+  const handleDeleteBarcode = (
+    barcode: string,
+    missionProductId?: string | null,
+    productId?: string | null,
+    name?: string
+  ) => {
+    if (!confirm(`Delete the barcode for "${name || barcode}"?`)) return;
     setToast(null);
     startTransition(async () => {
       const fd = new FormData();
@@ -221,34 +142,38 @@ export function QrBarcodeManagementView({
       if (res?.error) {
         setToast({ type: "error", message: res.error });
       } else {
-        setToast({ type: "success", message: `Deleted barcode "${barcode}" successfully.` });
+        setToast({ type: "success", message: `Deleted barcode "${barcode}".` });
       }
     });
   };
 
+  const tabs: { id: "all" | "products" | "missions" | "students" | "stores"; label: string; count: number }[] = [
+    { id: "all", label: "All", count: allCount },
+    { id: "products", label: "Products", count: filteredProducts.length },
+    { id: "missions", label: "Missions", count: filteredMissions.length },
+    ...(role !== "store"
+      ? [{ id: "students" as const, label: "Students", count: filteredStudents.length }]
+      : []),
+    { id: "stores", label: "Stores", count: filteredStores.length }
+  ];
+
   return (
-    <main className="page-shell space-y-6">
-      {/* 1. Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-        <div className="flex items-start gap-3">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-teal-50 text-teal-700 shadow-2xs">
-            <Barcode className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="eyebrow capitalize">{role} portal</p>
-            <h1 className="mt-0.5 text-3xl font-black text-navy">QR & Barcode Center</h1>
-            <p className="mt-1 text-sm text-muted">
-              Live scannable labels, real-time usage telemetry counters, and lifecycle management for student cards, mission QRs, and product barcodes.
-            </p>
-          </div>
+    <main className="page-shell space-y-5">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+        <div>
+          <p className="eyebrow capitalize">{role} portal</p>
+          <h1 className="mt-0.5 text-2xl font-black tracking-tight text-navy">QR &amp; Barcodes</h1>
+          <p className="mt-0.5 text-sm text-muted">
+            View, print, and manage product barcodes, mission QRs, student cards, and store check-ins.
+          </p>
         </div>
 
-        {/* Header Actions */}
         <div className="flex flex-wrap items-center gap-2">
           {filteredMissions.length > 0 && (
             <BulkQrSheetButton
               type="mission"
-              label="Bulk Mission QRs"
+              label="Mission QRs"
               targets={filteredMissions.map((m) => ({
                 id: m.id,
                 label: m.title,
@@ -259,136 +184,61 @@ export function QrBarcodeManagementView({
           {role !== "store" && filteredStudents.length > 0 && (
             <BulkQrSheetButton
               type="student"
-              label="Student QR Cards"
+              label="Student Cards"
               targets={filteredStudents.map((s) => ({
                 id: s.id,
                 label: s.name,
-                subtitle: `${s.room} · Grade ${s.grade}`
+                subtitle: `${s.room} · ${formatGrade(s.grade)}`
               }))}
             />
           )}
           <Button
-            onClick={() => setShowAddModal(true)}
-            className="bg-[#0F2440] font-semibold text-white hover:bg-slate-800 shadow-2xs"
+            onClick={() => setShowAddModal((prev) => !prev)}
+            className="h-9 bg-[#0F2440] px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
           >
-            <Plus className="mr-1.5 h-4 w-4" /> Add Product Barcode
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Barcode
           </Button>
         </div>
       </div>
 
-      {/* 2. LIVE USAGE COUNTERS OVERVIEW BANNER */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-        {/* Card 1: Grand Total Scans */}
-        <div className="panel p-4 bg-gradient-to-br from-slate-900 to-navy text-white col-span-2 sm:col-span-1 shadow-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-teal-300">
-              Total System Scans
-            </span>
-            <Activity className="h-4 w-4 text-teal-400" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <p className="text-3xl font-black text-white">{grandTotalScans}</p>
-            <span className="text-xs font-bold text-slate-300">all codes</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-300 flex items-center gap-1">
-            <Flame className="h-3 w-3 text-amber-400" /> Live usage tracked
-          </p>
-        </div>
-
-        {/* Card 2: Product Barcode Scans */}
-        <div className="panel p-4 bg-white border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted uppercase">Product Barcodes</span>
-            <Barcode className="h-4 w-4 text-teal-600" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <p className="text-3xl font-black text-navy">{totalProductScans}</p>
-            <span className="text-xs font-bold text-muted">scans</span>
-          </div>
-          <p className="mt-1 text-[11px] font-semibold text-emerald-700">
-            {scannedProductsCount} of {products.length} active in field
-          </p>
-        </div>
-
-        {/* Card 3: Mission QR Launches */}
-        <div className="panel p-4 bg-white border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted uppercase">Mission Launches</span>
-            <QrCode className="h-4 w-4 text-brand" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <p className="text-3xl font-black text-navy">{totalMissionLaunches}</p>
-            <span className="text-xs font-bold text-muted">launches</span>
-          </div>
-          <p className="mt-1 text-[11px] font-semibold text-brand">
-            Across {missions.length} learning missions
-          </p>
-        </div>
-
-        {/* Card 4: Student QR Logins */}
-        <div className="panel p-4 bg-white border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted uppercase">Student Logins</span>
-            <School className="h-4 w-4 text-purple-600" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <p className="text-3xl font-black text-navy">{totalStudentLogins}</p>
-            <span className="text-xs font-bold text-muted">card logins</span>
-          </div>
-          <p className="mt-1 text-[11px] font-semibold text-purple-700">
-            {students.length} issued student cards
-          </p>
-        </div>
-
-        {/* Card 5: Store Check-in Scans */}
-        <div className="panel p-4 bg-white border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted uppercase">Store Check-ins</span>
-            <Building2 className="h-4 w-4 text-amber-600" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2">
-            <p className="text-3xl font-black text-navy">{totalStoreCheckins}</p>
-            <span className="text-xs font-bold text-muted">arrivals</span>
-          </div>
-          <p className="mt-1 text-[11px] font-semibold text-amber-700">
-            Across {stores.length} store kiosks
-          </p>
-        </div>
-      </div>
-
-      {/* Notifications / Toast */}
+      {/* Toast */}
       {toast && (
         <div
-          className={`flex items-center gap-2 rounded-xl p-4 text-sm font-bold border transition ${
+          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
             toast.type === "success"
-              ? "bg-teal-50 border-teal-200 text-teal-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "border-teal-200 bg-teal-50 text-teal-800"
+              : "border-rose-200 bg-rose-50 text-rose-800"
           }`}
         >
-          {toast.type === "success" ? (
-            <CheckCircle2 className="h-5 w-5 text-teal-600 shrink-0" />
-          ) : (
-            <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" />
-          )}
-          <span>{toast.message}</span>
+          <span className="flex items-center gap-2">
+            {toast.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            )}
+            {toast.message}
+          </span>
+          <button type="button" onClick={() => setToast(null)} className="text-slate-400 hover:text-slate-700">
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
-      {/* Quick Add Product Barcode Modal / Card */}
+      {/* Add Product Barcode Form */}
       {showAddModal && (
-        <div className="panel p-6 border-2 border-brand/30 bg-blue-50/20 shadow-md">
-          <div className="flex items-center justify-between pb-3 border-b">
+        <div className="rounded-xl border border-blue-200 bg-blue-50/30 p-5">
+          <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
             <div>
-              <h2 className="text-lg font-extrabold text-navy flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-brand" /> Add Educational Product Barcode
-              </h2>
-              <p className="text-xs text-muted mt-0.5">
-                Automatically registers with Code128 formatting, mission aisle matching, and mobile camera scanning.
-              </p>
+              <h2 className="text-sm font-bold text-navy">Add Product Barcode</h2>
+              <p className="text-xs text-muted">Register a scannable Code128 / UPC product label.</p>
             </div>
-            <Button variant="ghost" className="h-8 w-8 p-0" onClick={() => setShowAddModal(false)}>
-              ✕
-            </Button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="rounded-lg p-1 text-slate-400 hover:bg-white hover:text-slate-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
           <form
@@ -401,34 +251,34 @@ export function QrBarcodeManagementView({
                 if (res?.error) {
                   setToast({ type: "error", message: res.error });
                 } else {
-                  setToast({ type: "success", message: "Created and registered new barcode label successfully!" });
+                  setToast({ type: "success", message: "Product barcode created." });
                   setShowAddModal(false);
                 }
               });
             }}
-            className="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-4"
+            className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-4"
           >
-            <label className="text-xs font-bold sm:col-span-2">
+            <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
               Product Name *
               <input
                 required
                 name="name"
-                placeholder="e.g. Fresh Sweet Corn, Organic Bananas"
-                className="mt-1 h-10 w-full rounded-xl border bg-white px-3 font-normal"
+                placeholder="e.g. Organic Bananas"
+                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal"
               />
             </label>
 
-            <label className="text-xs font-bold sm:col-span-2">
-              Barcode (UPC / Code128 / Numbers) *
+            <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+              Barcode (UPC / Code128) *
               <input
                 required
                 name="barcode"
-                placeholder="e.g. 012345678905, C2CBANANA01"
-                className="mt-1 h-10 w-full rounded-xl border bg-white px-3 font-mono font-bold text-navy"
+                placeholder="e.g. 012345678905"
+                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 font-mono text-xs font-semibold text-navy"
               />
             </label>
 
-            <label className="text-xs font-bold">
+            <label className="text-xs font-semibold text-slate-700">
               Price ($ USD)
               <input
                 type="number"
@@ -436,34 +286,40 @@ export function QrBarcodeManagementView({
                 min="0"
                 name="price"
                 defaultValue="1.00"
-                className="mt-1 h-10 w-full rounded-xl border bg-white px-3 font-normal"
+                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal"
               />
             </label>
 
-            <label className="text-xs font-bold">
-              Package / Unit Size
+            <label className="text-xs font-semibold text-slate-700">
+              Unit Size
               <input
                 name="packageSize"
                 defaultValue="1 each"
-                placeholder="e.g. 2 for $1, 500g"
-                className="mt-1 h-10 w-full rounded-xl border bg-white px-3 font-normal"
+                placeholder="e.g. 500g"
+                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal"
               />
             </label>
 
-            <label className="text-xs font-bold">
+            <label className="text-xs font-semibold text-slate-700">
               Category
-              <select name="category" className="mt-1 h-10 w-full rounded-xl border bg-white px-3 font-normal">
+              <select
+                name="category"
+                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal"
+              >
                 <option value="Produce">Produce</option>
                 <option value="Bakery">Bakery</option>
                 <option value="Dairy">Dairy</option>
                 <option value="Pantry">Pantry</option>
-                <option value="Educational">Educational Demo</option>
+                <option value="Educational">Educational</option>
               </select>
             </label>
 
-            <label className="text-xs font-bold">
-              Assign to Mission
-              <select name="missionId" className="mt-1 h-10 w-full rounded-xl border bg-white px-3 font-normal">
+            <label className="text-xs font-semibold text-slate-700">
+              Mission
+              <select
+                name="missionId"
+                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal"
+              >
                 <option value="">Default Active Mission</option>
                 {missions.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -473,17 +329,17 @@ export function QrBarcodeManagementView({
               </select>
             </label>
 
-            <div className="sm:col-span-2 md:col-span-4 flex justify-end gap-2 pt-2 border-t">
-              <Button type="button" variant="secondary" onClick={() => setShowAddModal(false)}>
+            <div className="flex justify-end gap-2 pt-2 sm:col-span-2 md:col-span-4">
+              <Button type="button" variant="secondary" onClick={() => setShowAddModal(false)} className="h-8 px-3 text-xs">
                 Cancel
               </Button>
-              <Button type="submit" loading={false} disabled={isPending} className="bg-navy font-bold text-white">
+              <Button type="submit" disabled={isPending} className="h-8 bg-navy px-3.5 text-xs font-semibold text-white">
                 {isPending ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Barcode...
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...
                   </>
                 ) : (
-                  "Create & Publish Barcode"
+                  "Save Barcode"
                 )}
               </Button>
             </div>
@@ -491,403 +347,225 @@ export function QrBarcodeManagementView({
         </div>
       )}
 
-      {/* 3. Filter Tabs, Search & Usage Sorting */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            onClick={() => setActiveTab("all")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
-              activeTab === "all" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" /> All ({totalCount})
-          </button>
-          <button
-            onClick={() => setActiveTab("products")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
-              activeTab === "products" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
-            }`}
-          >
-            <Barcode className="h-3.5 w-3.5" /> Product Barcodes ({filteredProducts.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("missions")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
-              activeTab === "missions" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
-            }`}
-          >
-            <QrCode className="h-3.5 w-3.5" /> Mission QRs ({filteredMissions.length})
-          </button>
-          {role !== "store" && (
+      {/* Single-Row Tabs + Search Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-3 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1">
+          {tabs.map((tab) => (
             <button
-              onClick={() => setActiveTab("students")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
-                activeTab === "students" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                activeTab === tab.id
+                  ? "bg-[#0F2440] text-white"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
               }`}
             >
-              <School className="h-3.5 w-3.5" /> Student Cards ({filteredStudents.length})
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                  activeTab === tab.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {tab.count}
+              </span>
             </button>
-          )}
-          <button
-            onClick={() => setActiveTab("stores")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
-              activeTab === "stores" ? "bg-[#0F2440] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
-            }`}
-          >
-            <Building2 className="h-3.5 w-3.5" /> Store QRs ({filteredStores.length})
-          </button>
+          ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search code, product, student, or store..."
-              className="h-9 w-full rounded-lg border border-slate-200 bg-[#FAFBFD] pl-9 pr-3 text-xs placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div className="flex items-center h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700">
-            <Filter className="mr-1.5 h-3.5 w-3.5 text-slate-400" />
-            <select
-              value={usageFilter}
-              onChange={(e) => setUsageFilter(e.target.value as any)}
-              className="bg-transparent text-xs font-semibold focus:outline-none"
-            >
-              <option value="all">All Usages</option>
-              <option value="used">Used Only (&gt;0 scans)</option>
-              <option value="unused">Unused (0 scans)</option>
-            </select>
-          </div>
-
-          <div className="flex items-center h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700">
-            <ArrowUpDown className="mr-1.5 h-3.5 w-3.5 text-slate-400" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="bg-transparent text-xs font-semibold focus:outline-none"
-            >
-              <option value="most_used">Most Scans First</option>
-              <option value="recent">Recently Scanned</option>
-              <option value="alpha">Alphabetical (A-Z)</option>
-            </select>
-          </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search codes..."
+            className="h-8 w-full rounded-lg border border-slate-200 bg-[#FAFBFD] pl-8 pr-3 text-xs placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+          />
         </div>
       </div>
 
-      {/* 4. Grid of Codes with Usage Counters */}
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {/* 1. PRODUCT BARCODES */}
+      {/* Compact Cards Grid */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Product Barcodes */}
         {(activeTab === "all" || activeTab === "products") &&
           filteredProducts.map((p) => {
             const count = p.usage_count || 0;
-            const isScanning = scanningCodeId === p.barcode;
             return (
               <article
                 key={`prod-${p.id || p.barcode}`}
-                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-col justify-between hover:border-slate-300 transition"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs transition hover:border-slate-300"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider">
-                        Product Barcode
-                      </span>
-                      <h3 className="font-bold text-[15px] capitalize text-[#0F1F38] mt-0.5 leading-snug">{p.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5 truncate">
-                        {p.category ?? "Produce"} · ${((p.price ?? 100) / (p.price && p.price > 20 ? 100 : 1)).toFixed(2)} · {p.package_size ?? "1 each"}
-                      </p>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-teal-700">
+                      <Barcode className="h-3.5 w-3.5 shrink-0" />
+                      <span>Product Barcode</span>
                     </div>
-
-                    <div className="shrink-0">
-                      {count > 0 ? (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 ring-1 ring-emerald-200/80 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                          <Flame className="h-3 w-3 text-emerald-600 shrink-0" />
-                          {count} {count === 1 ? "Scan" : "Scans"}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
-                          0 Scans
-                        </span>
-                      )}
-                    </div>
+                    <h3 className="mt-1 truncate text-sm font-bold capitalize text-[#0F1F38]">{p.name}</h3>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      <span className="font-mono">{p.barcode}</span> · $
+                      {((p.price ?? 100) / (p.price && p.price > 20 ? 100 : 1)).toFixed(2)}
+                    </p>
                   </div>
-
-                  <div className="mt-3.5">
-                    <BarcodeExportButton
-                      value={p.barcode}
-                      label={p.name}
-                      subtitle={`Code128: ${p.barcode}`}
-                      symbology="CODE128"
-                      compact
-                    />
-                  </div>
-
-                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
-                    <span className="flex items-center gap-1 truncate">
-                      <Clock className="h-3 w-3 shrink-0" />
-                      {formatRelativeTime(p.last_used_at)}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isPending || isScanning}
-                      onClick={() => handleTestScan("product", p.barcode, p.name)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition whitespace-nowrap shrink-0"
-                    >
-                      {isScanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
-                      Test Scan +1
-                    </button>
-                  </div>
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {count} {count === 1 ? "scan" : "scans"}
+                  </span>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
-                  <span className="text-[11px] font-mono font-semibold text-slate-400">
-                    {p.barcode}
-                  </span>
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <BarcodeExportButton
+                    value={p.barcode}
+                    label={p.name}
+                    subtitle={`Code128: ${p.barcode}`}
+                    symbology="CODE128"
+                    compact
+                  />
                   <button
                     type="button"
                     disabled={isPending}
                     onClick={() => handleDeleteBarcode(p.barcode, p.mission_product_id, p.id, p.name)}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition whitespace-nowrap"
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    title="Delete barcode"
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </article>
             );
           })}
 
-        {/* 2. MISSION QR CODES */}
+        {/* Mission QRs */}
         {(activeTab === "all" || activeTab === "missions") &&
           filteredMissions.map((m) => {
             const count = m.usage_count || 0;
-            const isScanning = scanningCodeId === m.id;
             return (
               <article
                 key={`mis-${m.id}`}
-                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-col justify-between hover:border-slate-300 transition"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs transition hover:border-slate-300"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
-                        Mission QR
-                      </span>
-                      <h3 className="font-bold text-[15px] text-[#0F1F38] mt-0.5 leading-snug">{m.title}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Mission #{m.number} · v{m.version} · {m.minutes} mins
-                      </p>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-700">
+                      <QrCode className="h-3.5 w-3.5 shrink-0" />
+                      <span>Mission QR</span>
                     </div>
-
-                    <div className="shrink-0">
-                      {count > 0 ? (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-blue-50 ring-1 ring-blue-200/80 px-2.5 py-0.5 text-xs font-bold text-blue-800">
-                          <Flame className="h-3 w-3 text-blue-600 shrink-0" />
-                          {count} {count === 1 ? "Launch" : "Launches"}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
-                          0 Launches
-                        </span>
-                      )}
-                    </div>
+                    <h3 className="mt-1 truncate text-sm font-bold text-[#0F1F38]">{m.title}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Mission #{m.number} · v{m.version} · {m.minutes} min
+                    </p>
                   </div>
-
-                  <div className="mt-4">
-                    <QrExportButton
-                      type="mission"
-                      target={{
-                        id: m.id,
-                        label: m.title,
-                        subtitle: `Mission #${m.number} · v${m.version}`
-                      }}
-                    />
-                  </div>
-
-                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
-                    <span className="flex items-center gap-1 truncate">
-                      <Clock className="h-3 w-3 shrink-0" />
-                      {formatRelativeTime(m.last_used_at)}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isPending || isScanning}
-                      onClick={() => handleTestScan("mission", m.id, m.title)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition whitespace-nowrap shrink-0"
-                    >
-                      {isScanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
-                      Test Launch +1
-                    </button>
-                  </div>
+                  <Badge tone={m.status === "published" ? "green" : "amber"}>{m.status}</Badge>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
-                  <span className="font-semibold text-slate-500">Status</span>
-                  <Badge tone={m.status === "published" ? "green" : "amber"}>{m.status}</Badge>
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <QrExportButton
+                    compact
+                    type="mission"
+                    target={{
+                      id: m.id,
+                      label: m.title,
+                      subtitle: `Mission #${m.number} · v${m.version}`
+                    }}
+                  />
+                  <span className="text-[11px] font-medium text-slate-400">
+                    {count} {count === 1 ? "launch" : "launches"}
+                  </span>
                 </div>
               </article>
             );
           })}
 
-        {/* 3. STUDENT QR CARDS */}
+        {/* Student Cards */}
         {role !== "store" &&
           (activeTab === "all" || activeTab === "students") &&
           filteredStudents.map((s) => {
             const count = s.usage_count || 0;
-            const isScanning = scanningCodeId === s.id;
             return (
               <article
                 key={`stu-${s.id}`}
-                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-col justify-between hover:border-slate-300 transition"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs transition hover:border-slate-300"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-violet-700 uppercase tracking-wider">
-                        Student QR Card
-                      </span>
-                      <h3 className="font-bold text-[15px] text-[#0F1F38] mt-0.5 leading-snug">{s.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {s.room} · Grade {s.grade}
-                      </p>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-violet-700">
+                      <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                      <span>Student Card</span>
                     </div>
-
-                    <div className="shrink-0">
-                      {count > 0 ? (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-violet-50 ring-1 ring-violet-200/80 px-2.5 py-0.5 text-xs font-bold text-violet-800">
-                          <Flame className="h-3 w-3 text-violet-600 shrink-0" />
-                          {count} {count === 1 ? "Login" : "Logins"}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
-                          0 Logins
-                        </span>
-                      )}
-                    </div>
+                    <h3 className="mt-1 truncate text-sm font-bold text-[#0F1F38]">{s.name}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {s.room} · {formatGrade(s.grade)}
+                    </p>
                   </div>
-
-                  <div className="mt-4">
-                    <QrExportButton
-                      compact
-                      type="student"
-                      target={{
-                        id: s.id,
-                        label: s.name,
-                        subtitle: `${s.room} · Grade ${s.grade}`
-                      }}
-                    />
-                  </div>
-
-                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
-                    <span className="flex items-center gap-1 truncate">
-                      <Clock className="h-3 w-3 shrink-0" />
-                      {formatRelativeTime(s.last_used_at)}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isPending || isScanning}
-                      onClick={() => handleTestScan("student", s.id, s.name)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 transition whitespace-nowrap shrink-0"
-                    >
-                      {isScanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
-                      Test Login +1
-                    </button>
-                  </div>
+                  <Badge tone={s.active ? "green" : "slate"}>{s.active ? "Active" : "Inactive"}</Badge>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
-                  <span className="font-semibold text-slate-500">Status</span>
-                  <Badge tone={s.active ? "green" : "slate"}>{s.active ? "Active" : "Inactive"}</Badge>
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <QrExportButton
+                    compact
+                    type="student"
+                    target={{
+                      id: s.id,
+                      label: s.name,
+                      subtitle: `${s.room} · ${formatGrade(s.grade)}`
+                    }}
+                  />
+                  <span className="text-[11px] font-medium text-slate-400">
+                    {count} {count === 1 ? "login" : "logins"}
+                  </span>
                 </div>
               </article>
             );
           })}
 
-        {/* 4. STORE CHECK-IN QRS */}
+        {/* Store Check-in QRs */}
         {(activeTab === "all" || activeTab === "stores") &&
           filteredStores.map((st) => {
             const count = st.usage_count || 0;
-            const isScanning = scanningCodeId === st.id;
             return (
               <article
                 key={`store-${st.id}`}
-                className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs flex flex-col justify-between hover:border-slate-300 transition"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs transition hover:border-slate-300"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">
-                        Store Check-In QR
-                      </span>
-                      <h3 className="font-bold text-[15px] text-[#0F1F38] mt-0.5 leading-snug">{st.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">Store entrance sign</p>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700">
+                      <Building2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>Store Check-in</span>
                     </div>
-
-                    <div className="shrink-0">
-                      {count > 0 ? (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 ring-1 ring-amber-200/80 px-2.5 py-0.5 text-xs font-bold text-amber-800">
-                          <Flame className="h-3 w-3 text-amber-600 shrink-0" />
-                          {count} {count === 1 ? "Check-in" : "Check-ins"}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
-                          0 Check-ins
-                        </span>
-                      )}
-                    </div>
+                    <h3 className="mt-1 truncate text-sm font-bold text-[#0F1F38]">{st.name}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">Store entrance QR</p>
                   </div>
-
-                  <div className="mt-4">
-                    <QrExportButton
-                      compact
-                      type="store"
-                      target={{
-                        id: st.id,
-                        label: st.name,
-                        subtitle: "Store check-in · Scan to begin mission"
-                      }}
-                    />
-                  </div>
-
-                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
-                    <span className="flex items-center gap-1 truncate">
-                      <Clock className="h-3 w-3 shrink-0" />
-                      {formatRelativeTime(st.last_used_at)}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isPending || isScanning}
-                      onClick={() => handleTestScan("store", st.id, st.name)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 transition whitespace-nowrap shrink-0"
-                    >
-                      {isScanning ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
-                      Test Check-in +1
-                    </button>
-                  </div>
+                  <Badge tone={st.active ? "green" : "slate"}>{st.active ? "Active" : "Inactive"}</Badge>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
-                  <span className="font-semibold text-slate-500">Status</span>
-                  <Badge tone={st.active ? "green" : "slate"}>{st.active ? "Active" : "Inactive"}</Badge>
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <QrExportButton
+                    compact
+                    type="store"
+                    target={{
+                      id: st.id,
+                      label: st.name,
+                      subtitle: "Store check-in · Scan to begin mission"
+                    }}
+                  />
+                  <span className="text-[11px] font-medium text-slate-400">
+                    {count} {count === 1 ? "check-in" : "check-ins"}
+                  </span>
                 </div>
               </article>
             );
           })}
       </div>
 
-      {totalCount === 0 && (
-        <div className="panel p-12 text-center">
-          <Barcode className="mx-auto h-12 w-12 text-slate-300" />
-          <h3 className="mt-3 text-lg font-extrabold text-ink">No codes found</h3>
-          <p className="mt-1 text-sm text-muted">
-            {search || usageFilter !== "all"
-              ? "No codes matched your filter and search criteria. Try adjusting the filters."
-              : "Add a product barcode or mission to begin."}
+      {visibleCount === 0 && (
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+          <Barcode className="mx-auto h-9 w-9 text-slate-300" />
+          <h3 className="mt-2.5 text-sm font-bold text-ink">No codes found</h3>
+          <p className="mt-1 text-xs text-muted">
+            {search ? "Try a different search term or switch tabs." : "Add a product barcode or mission to get started."}
           </p>
-          <Button onClick={() => setShowAddModal(true)} className="mt-4 bg-navy text-white font-bold">
-            <Plus className="mr-1.5 h-4 w-4" /> Add Barcode
+          <Button onClick={() => setShowAddModal(true)} className="mt-3.5 h-8 bg-navy px-3.5 text-xs font-semibold text-white">
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Barcode
           </Button>
         </div>
       )}

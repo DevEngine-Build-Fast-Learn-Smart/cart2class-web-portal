@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
-import { AlertCircle, Building2, ClipboardCheck, School, UsersRound } from "lucide-react";
+import { AlertCircle, Building2, ClipboardCheck, GraduationCap, School, UsersRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BarcodeExportButton, BulkQrSheetButton, QrExportButton } from "@/components/shared/code-export";
+import { AdminMissionsView } from "@/features/missions/admin-missions-view";
 import { publishMission, reviewMissionFormAction } from "./workflow-actions";
 
 type Row = Record<string, unknown>;
@@ -17,8 +18,10 @@ function DataTable({ columns, rows, empty }: { columns: { key: string; label: st
 }
 
 const pageMeta: Record<string, { title: string; description: string; icon: typeof School }> = {
-  schools: { title: "Schools & classes", description: "Organization school roster and active classroom structure.", icon: School },
-  users: { title: "Users & students", description: "Authorized portal accounts and protected learner records.", icon: UsersRound },
+  schools: { title: "Schools", description: "Organization partner school roster and verification details.", icon: School },
+  classes: { title: "Classes", description: "Active classroom structure, teachers, and star reward goals.", icon: School },
+  users: { title: "Users", description: "Authorized portal accounts and role memberships.", icon: UsersRound },
+  students: { title: "Students", description: "Protected learner records and login QR cards.", icon: GraduationCap },
   stores: { title: "Partner stores", description: "Approved locations and aggregate reward activity.", icon: Building2 },
   missions: { title: "Mission management", description: "Mission publication, sharing, and versioning status.", icon: ClipboardCheck },
   reviews: { title: "Shared mission review queue", description: "Submitted content awaiting administrative review.", icon: ClipboardCheck },
@@ -27,6 +30,22 @@ const pageMeta: Record<string, { title: string; description: string; icon: typeo
 };
 
 export async function AdminSectionView({ slug, supabase }: { slug: string; supabase: SupabaseClient }) {
+  if (slug === "missions") {
+    const [{ data: missions }, { count: productBarcodeCount }, { count: missionBarcodeCount }] = await Promise.all([
+      supabase
+        .from("missions")
+        .select("id,title,description,status,sharing_status,current_version,estimated_minutes,grade_min,grade_max")
+        .order("updated_at", { ascending: false }),
+      supabase.from("products").select("id", { count: "exact", head: true }).not("barcode", "is", null),
+      supabase.from("mission_products").select("id", { count: "exact", head: true }).not("barcode", "is", null),
+    ]);
+    return (
+      <AdminMissionsView
+        missions={(missions ?? []) as any[]}
+        barcodeCount={(productBarcodeCount ?? 0) + (missionBarcodeCount ?? 0)}
+      />
+    );
+  }
   const meta = pageMeta[slug] ?? { title: "Not found", description: "This administrator area is unavailable.", icon: AlertCircle };
   const Icon = meta.icon;
   const renderBody = async () => {

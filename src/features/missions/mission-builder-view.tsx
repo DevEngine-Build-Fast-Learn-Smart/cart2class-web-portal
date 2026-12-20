@@ -409,19 +409,20 @@ export function MissionBuilderView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="rounded-2xl border border-line bg-white p-5 shadow-xs">
-        <Link
-          href={`/${role}/library`}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-muted hover:text-navy transition mb-3"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Shared Mission Library
-        </Link>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-extrabold text-navy">{mission.title}</h1>
+    <div className="space-y-3">
+      {/* Compact Single-Row Mission Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Link
+            href={`/${role}/library`}
+            title="Back to Mission Library"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-navy"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-base font-black text-navy">{mission.title}</h1>
               <Badge
                 tone={
                   mission.status === "published"
@@ -434,152 +435,144 @@ export function MissionBuilderView({
                 }
               >
                 {mission.status === "published"
-                  ? "Active / Published"
+                  ? "Published"
                   : mission.sharing_status === "rejected"
                   ? "Rejected"
                   : mission.sharing_status === "submitted"
-                  ? "Awaiting Admin Review"
-                  : "Draft Mode"}
+                  ? "In Review"
+                  : "Draft"}
               </Badge>
             </div>
-
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <p className="text-sm font-bold text-muted">
-                Mission #{mission.mission_number || 4} · Grades {mission.grade_min}–{mission.grade_max} · {mission.estimated_minutes || 12} mins · {mission.stars || 5} Stars
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[11px] font-medium text-slate-500">
+                #{mission.mission_number || 1} · Grades {mission.grade_min === 0 ? "K" : mission.grade_min}–{mission.grade_max} · {mission.estimated_minutes || 12}m · {mission.stars || 5}★
               </p>
-
               {allMissions.length > 1 && (
-                <div className="flex items-center gap-2 rounded-2xl border-2 border-brand/20 bg-blue-50/70 p-1 pl-3 shadow-2xs">
-                  <span className="text-xs font-black uppercase tracking-wider text-brand flex items-center gap-1.5">
-                    <Layers className="h-4 w-4 text-brand" />
-                    <span>Switch Mission:</span>
-                  </span>
-                  <select
-                    value={mission.id}
-                    onChange={(e) => router.push(`/${role}/missions?id=${e.target.value}`)}
-                    aria-label="Switch active mission"
-                    className="h-9 rounded-xl border border-brand/30 bg-white px-3 text-xs font-black text-navy shadow-2xs hover:border-brand focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 cursor-pointer min-w-[220px]"
-                  >
-                    {allMissions.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.title} (#{m.mission_number || 1})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <select
+                  value={mission.id}
+                  onChange={(e) => router.push(`/${role}/missions?id=${e.target.value}`)}
+                  aria-label="Switch active mission"
+                  className="h-6 max-w-[180px] cursor-pointer rounded border border-slate-200 bg-slate-50 px-1.5 text-[11px] font-semibold text-navy focus:border-blue-600 focus:outline-none"
+                >
+                  {allMissions.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title} (#{m.mission_number || 1})
+                    </option>
+                  ))}
+                </select>
               )}
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <CreateMissionModal
-              role={role}
-              stores={stores}
-              classes={classes}
-              students={students}
-              triggerText="Create New Mission"
-              triggerClassName="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 px-4 text-xs shadow-xs"
-            />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <CreateMissionModal
+            role={role}
+            stores={stores}
+            classes={classes}
+            students={students}
+            triggerText="New"
+            triggerClassName="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-2.5 text-xs rounded-lg"
+          />
 
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setIsAccessModalOpen(true)}
-              className="font-bold border-purple-300 bg-purple-50/90 hover:bg-purple-100 text-purple-900 h-10 px-3.5 text-xs shadow-2xs"
-            >
-              <Users className="mr-1.5 h-4 w-4 text-purple-700" />
-              <span>
-                Student Access
-                {(studentAssignments ?? []).filter((sa) => sa.mission_id === mission.id).length > 0
-                  ? ` (${(studentAssignments ?? []).filter((sa) => sa.mission_id === mission.id).length} Students)`
-                  : " (All Students)"}
-              </span>
-            </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setIsAccessModalOpen(true)}
+            className="h-8 rounded-lg border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Users className="mr-1 h-3.5 w-3.5 text-violet-600" />
+            <span>
+              Access
+              {(studentAssignments ?? []).filter((sa) => sa.mission_id === mission.id).length > 0
+                ? ` (${(studentAssignments ?? []).filter((sa) => sa.mission_id === mission.id).length})`
+                : ""}
+            </span>
+          </Button>
 
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setIsScheduleModalOpen(true)}
-              className="font-bold border-cyan-300 bg-cyan-50/90 hover:bg-cyan-100 text-cyan-950 h-10 px-3.5 text-xs shadow-2xs"
-            >
-              <Calendar className="mr-1.5 h-4 w-4 text-cyan-700" />
-              <span>
-                {mission.opens_at && new Date(mission.opens_at) > new Date()
-                  ? `Scheduled (${new Date(mission.opens_at).toLocaleDateString([], { month: "short", day: "numeric" })})`
-                  : "Reschedule / Time"}
-              </span>
-            </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setIsScheduleModalOpen(true)}
+            className="h-8 rounded-lg border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Calendar className="mr-1 h-3.5 w-3.5 text-blue-600" />
+            <span>
+              {mission.opens_at && new Date(mission.opens_at) > new Date()
+                ? new Date(mission.opens_at).toLocaleDateString([], { month: "short", day: "numeric" })
+                : "Schedule"}
+            </span>
+          </Button>
 
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={startPreview}
-              className="font-bold border-brand text-brand h-10 px-3.5 text-xs shadow-2xs"
-            >
-              <Eye className="mr-2 h-4 w-4" /> Student Mission Preview
-            </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={startPreview}
+            className="h-8 rounded-lg border-slate-200 bg-white px-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+          >
+            <Eye className="mr-1 h-3.5 w-3.5" /> Preview
+          </Button>
 
-            {/* Admin Review Controls */}
-            {role === "admin" && (
-              <div className="flex items-center gap-2">
+          {/* Admin Review Controls */}
+          {role === "admin" && (
+            <>
+              <Button
+                type="button"
+                onClick={handleAdminApprove}
+                disabled={isReviewSubmitting || mission.status === "published"}
+                className="h-8 rounded-lg bg-[#0F2440] px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              >
+                {isReviewSubmitting ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="mr-1 h-3.5 w-3.5" />}
+                {mission.status === "published" ? "Published" : "Publish"}
+              </Button>
+              {(mission.sharing_status === "submitted" || mission.sharing_status === "under_review") ? (
                 <Button
                   type="button"
-                  onClick={handleAdminApprove}
-                  disabled={isReviewSubmitting || mission.status === "published"}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 px-3.5 text-xs shadow-xs disabled:opacity-60"
+                  variant="danger"
+                  onClick={() => setShowRejectDialog(true)}
+                  disabled={isReviewSubmitting}
+                  className="h-8 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white hover:bg-rose-700"
                 >
-                  {isReviewSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />}
-                  {mission.status === "published" ? "Approved & Live" : "Approve & Publish"}
+                  <X className="mr-1 h-3.5 w-3.5" /> Reject
                 </Button>
-                {(mission.sharing_status === "submitted" || mission.sharing_status === "under_review") ? (
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={() => setShowRejectDialog(true)}
-                    disabled={isReviewSubmitting}
-                    className="bg-rose-600 hover:bg-rose-700 text-white font-bold h-10 px-3.5 text-xs shadow-xs"
-                  >
-                    <X className="mr-1.5 h-3.5 w-3.5" /> Reject with Feedback
-                  </Button>
-                ) : mission.status !== "published" ? (
-                  <Button
-                    type="button"
-                    variant="danger"
-                    onClick={() => setShowDiscardDialog(true)}
-                    disabled={isReviewSubmitting}
-                    className="bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 font-bold h-10 px-3.5 text-xs shadow-xs"
-                  >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Discard Draft
-                  </Button>
-                ) : null}
-              </div>
-            )}
+              ) : mission.status !== "published" ? (
+                <Button
+                  type="button"
+                  variant="danger"
+                  onClick={() => setShowDiscardDialog(true)}
+                  disabled={isReviewSubmitting}
+                  className="h-8 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
+            </>
+          )}
 
-            {/* Teacher Workflow Actions */}
-            {role === "teacher" && (
-              <>
-                {mission.status === "published" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
-                    <CheckCheck className="h-3.5 w-3.5 text-emerald-600" /> Live in Stores
-                  </span>
-                ) : mission.sharing_status === "submitted" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
-                    <Clock className="h-3.5 w-3.5 text-amber-600 animate-pulse" /> Awaiting Admin Approval
-                  </span>
-                ) : (
-                  <Button
-                    type="button"
-                    onClick={handleTeacherSubmit}
-                    disabled={isReviewSubmitting}
-                    className="bg-navy hover:bg-navy-lighter text-white font-bold h-10 px-4 text-xs shadow-xs"
-                  >
-                    {isReviewSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
-                    {mission.sharing_status === "rejected" ? "Resubmit for Review" : "Submit for Admin Review"}
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
+          {/* Teacher Workflow Actions */}
+          {role === "teacher" && (
+            <>
+              {mission.status === "published" ? (
+                <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800">
+                  <CheckCheck className="h-3.5 w-3.5 text-emerald-600" /> Live
+                </span>
+              ) : mission.sharing_status === "submitted" ? (
+                <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800">
+                  <Clock className="h-3.5 w-3.5 text-amber-600" /> In Review
+                </span>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={handleTeacherSubmit}
+                  disabled={isReviewSubmitting}
+                  className="h-8 rounded-lg bg-[#0F2440] px-3 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  {isReviewSubmitting ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1 h-3.5 w-3.5" />}
+                  {mission.sharing_status === "rejected" ? "Resubmit" : "Submit"}
+                </Button>
+              )}
+            </>
+          )}
         </div>
       </div>
 
@@ -703,110 +696,135 @@ export function MissionBuilderView({
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-line pb-1">
+      {/* Compact Numbered Stepper Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1">
+          {[
+            { id: "stage1" as const, step: 1, label: "Sounds", count: stage1Questions.length, icon: Volume2 },
+            { id: "stage2" as const, step: 2, label: "Products", count: products.length, icon: ShoppingBag },
+            { id: "stage3" as const, step: 3, label: "Reading", count: stage3?.passage_text ? 1 : 0, icon: BookOpen },
+            { id: "stage4" as const, step: 4, label: "Math", count: stage4Questions.length, icon: Calculator },
+          ].map((tab) => {
+            const active = activeTab === tab.id;
+            const done = tab.count > 0;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-[#0F2440] text-white shadow-2xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
+                }`}
+              >
+                <span
+                  className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : done
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {tab.step}
+                </span>
+                <span>{tab.label}</span>
+                {tab.id !== "stage3" && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <button
-          onClick={() => setActiveTab("stage1")}
-          className={`flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-extrabold transition ${
-            activeTab === "stage1" ? "border-b-2 border-brand bg-blue-50 text-brand" : "text-muted hover:text-ink"
-          }`}
-        >
-          <Volume2 className="h-4 w-4" /> Stage 1: Sounds ({stage1Questions.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("stage2")}
-          className={`flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-extrabold transition ${
-            activeTab === "stage2" ? "border-b-2 border-brand bg-blue-50 text-brand" : "text-muted hover:text-ink"
-          }`}
-        >
-          <ShoppingBag className="h-4 w-4" /> Stage 2: Products ({products.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("stage3")}
-          className={`flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-extrabold transition ${
-            activeTab === "stage3" ? "border-b-2 border-brand bg-blue-50 text-brand" : "text-muted hover:text-ink"
-          }`}
-        >
-          <BookOpen className="h-4 w-4" /> Stage 3: Reading
-        </button>
-        <button
-          onClick={() => setActiveTab("stage4")}
-          className={`flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-extrabold transition ${
-            activeTab === "stage4" ? "border-b-2 border-brand bg-blue-50 text-brand" : "text-muted hover:text-ink"
-          }`}
-        >
-          <Calculator className="h-4 w-4" /> Stage 4: Math ({stage4Questions.length})
-        </button>
-        <button
+          type="button"
           onClick={() => setActiveTab("media")}
-          className={`flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-extrabold transition ${
-            activeTab === "media" ? "border-b-2 border-brand bg-blue-50 text-brand" : "text-muted hover:text-ink"
+          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+            activeTab === "media"
+              ? "bg-[#0F2440] text-white"
+              : "text-slate-600 hover:bg-slate-100 hover:text-[#0F1F38]"
           }`}
         >
-          <Upload className="h-4 w-4" /> Media Library ({assets.length})
+          <Upload className="h-3.5 w-3.5" />
+          <span>Media ({assets.length})</span>
         </button>
       </div>
 
       {/* STAGE 1: SOUNDS */}
       {activeTab === "stage1" && (
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-lg font-extrabold text-navy">Stage 1 — Phonemic Awareness & Sounds</h3>
-            <p className="text-sm text-muted">Create questions that test initial sounds, phonics, and spoken word prompts.</p>
-          </div>
-
-          <form action={async (fd) => { await saveStage1Question(fd); }} className="panel p-5 bg-slate-50 border space-y-4">
-            <h4 className="font-extrabold text-ink">Add / Edit Sound Question</h4>
+        <div className="space-y-4">
+          <form action={async (fd) => { await saveStage1Question(fd); }} className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <h4 className="text-sm font-bold text-[#0F1F38]">
+                {selectedQuestion ? "Edit Sound Question" : "Add Sound Question"}
+              </h4>
+              <div className="flex items-center gap-2">
+                {selectedQuestion && (
+                  <Button type="button" variant="secondary" onClick={() => setSelectedQuestion(null)} className="h-8 px-2.5 text-xs">
+                    Cancel
+                  </Button>
+                )}
+                <Button type="submit" className="h-8 bg-[#0F2440] px-3.5 text-xs font-semibold text-white hover:bg-slate-800">
+                  {selectedQuestion ? "Update Question" : "Add Question"}
+                </Button>
+              </div>
+            </div>
             <input type="hidden" name="missionId" value={mission.id} />
             <input type="hidden" name="stageId" value={stage1?.id || ""} />
             <input type="hidden" name="questionId" value={selectedQuestion?.id || ""} />
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="text-sm font-bold">
-                Question Prompt (Written)
+            <div className="grid gap-2.5 md:grid-cols-3">
+              <label className="text-xs font-semibold text-slate-700">
+                Question Prompt
                 <input
                   required
                   name="prompt"
-                  defaultValue={selectedQuestion?.prompt_text || "Which one starts with /b/?"}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  key={`s1-prompt-${selectedQuestion?.id || "new"}`}
+                  defaultValue={selectedQuestion?.prompt_text || ""}
+                  placeholder="e.g. Which one starts with /b/?"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-              <label className="text-sm font-bold">
-                Spoken Prompt (Read Aloud by TTS or Recording)
+              <label className="text-xs font-semibold text-slate-700">
+                Spoken Prompt (Audio)
                 <input
                   name="spoken"
-                  defaultValue={selectedQuestion?.spoken_prompt || "Which word begins with the sound buh?"}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  key={`s1-spoken-${selectedQuestion?.id || "new"}`}
+                  defaultValue={selectedQuestion?.spoken_prompt || ""}
+                  placeholder="e.g. Which word begins with buh?"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-              <label className="text-sm font-bold md:col-span-2">
+              <label className="text-xs font-semibold text-slate-700">
                 Hint
                 <input
                   name="hint"
-                  defaultValue={selectedQuestion?.hint_text || "Listen: buh, buh, banana."}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  key={`s1-hint-${selectedQuestion?.id || "new"}`}
+                  defaultValue={selectedQuestion?.hint_text || ""}
+                  placeholder="e.g. Listen: buh, buh, banana."
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
 
               {/* Dynamic Option Pictures */}
-              <OptionPictureManager
-                key={`s1-${selectedQuestion?.id || "new"}`}
-                initialOptions={selectedQuestion?.answer_config?.options || ["banana", "apple", "carrot", "milk"]}
-                initialOptionImages={selectedQuestion?.answer_config?.optionImages || {}}
-                initialCorrect={selectedQuestion?.answer_config?.correct || "banana"}
-                mediaAssets={assets}
-                missionId={mission.id}
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button type="submit" className="bg-navy text-white font-bold">
-                {selectedQuestion ? "Update Question" : "Add Question"}
-              </Button>
-              {selectedQuestion && (
-                <Button type="button" variant="secondary" onClick={() => setSelectedQuestion(null)}>
-                  Clear
-                </Button>
-              )}
+              <div className="md:col-span-3">
+                <OptionPictureManager
+                  key={`s1-${selectedQuestion?.id || "new"}`}
+                  initialOptions={selectedQuestion?.answer_config?.options || ["", "", "", ""]}
+                  initialOptionImages={selectedQuestion?.answer_config?.optionImages || {}}
+                  initialCorrect={selectedQuestion?.answer_config?.correct || ""}
+                  mediaAssets={assets}
+                  missionId={mission.id}
+                />
+              </div>
             </div>
           </form>
 
@@ -840,24 +858,19 @@ export function MissionBuilderView({
 
       {/* STAGE 2: PRODUCTS */}
       {activeTab === "stage2" && (
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-lg font-extrabold text-navy">Stage 2 — Grocery Products & Barcode Scanning</h3>
-            <p className="text-sm text-muted">Configure scannable produce and package items for student discovery in the aisles.</p>
-          </div>
-
+        <div className="space-y-4">
           {stage2Toast && (
             <div
-              className={`flex items-center gap-2 rounded-xl p-4 text-sm font-bold border ${
+              className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
                 stage2Toast.type === "success"
-                  ? "bg-teal-50 border-teal-200 text-teal-800"
-                  : "bg-rose-50 border-rose-200 text-rose-800"
+                  ? "border-teal-200 bg-teal-50 text-teal-800"
+                  : "border-rose-200 bg-rose-50 text-rose-800"
               }`}
             >
               {stage2Toast.type === "success" ? (
-                <CheckCircle2 className="h-5 w-5 text-teal-600 shrink-0" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" />
               ) : (
-                <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
               )}
               <span>{stage2Toast.message}</span>
             </div>
@@ -902,30 +915,49 @@ export function MissionBuilderView({
                 setIsSubmittingProduct(false);
               }
             }}
-            className="panel p-5 bg-slate-50 border space-y-4"
+            className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <h4 className="font-extrabold text-ink">
-                {selectedProduct ? `Edit Product: ${selectedProduct.name}` : "Add New Mission Product"}
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <h4 className="text-sm font-bold text-[#0F1F38]">
+                {selectedProduct ? `Edit Product: ${selectedProduct.name}` : "Add Mission Product"}
               </h4>
-              {selectedProduct && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedProduct(null);
-                    setProductImagePreview(null);
-                  }}
-                  className="text-xs font-bold text-muted hover:text-navy"
+              <div className="flex items-center gap-2">
+                {selectedProduct && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setSelectedProduct(null);
+                      setProductImagePreview(null);
+                    }}
+                    className="h-8 px-2.5 text-xs"
+                  >
+                    Cancel
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  loading={false}
+                  disabled={isSubmittingProduct}
+                  className="h-8 bg-[#0F2440] px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
                 >
-                  Cancel Edit
-                </button>
-              )}
+                  {isSubmittingProduct ? (
+                    <>
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...
+                    </>
+                  ) : selectedProduct ? (
+                    "Update Product"
+                  ) : (
+                    "Add Product"
+                  )}
+                </Button>
+              </div>
             </div>
             <input type="hidden" name="missionId" value={mission.id} />
             <input type="hidden" name="productId" value={selectedProduct?.id || ""} />
 
-            <div className="grid gap-4 md:grid-cols-3">
-              <label className="text-sm font-bold">
+            <div className="grid gap-2.5 md:grid-cols-3">
+              <label className="text-xs font-semibold text-slate-700">
                 Product Name
                 <input
                   required
@@ -933,158 +965,128 @@ export function MissionBuilderView({
                   key={`name-${selectedProduct?.id || "new"}`}
                   defaultValue={selectedProduct?.name || ""}
                   placeholder="e.g. Fresh Sweet Corn"
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-              <label className="text-sm font-bold">
-                Barcode (UPC / EAN / Code128)
+              <label className="text-xs font-semibold text-slate-700">
+                Barcode (UPC / Code128)
                 <input
                   required
                   name="barcode"
                   key={`barcode-${selectedProduct?.id || "new"}`}
                   defaultValue={selectedProduct?.barcode || ""}
-                  placeholder="e.g. 012345678905 or C2CAPPLE001"
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal font-mono"
+                  placeholder="e.g. 012345678905"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-              <label className="text-sm font-bold">
+              <label className="text-xs font-semibold text-slate-700">
                 Price ($ USD)
                 <input
                   type="number"
                   step="0.01"
                   name="price"
                   key={`price-${selectedProduct?.id || "new"}`}
-                  defaultValue={selectedProduct ? selectedProduct.price_cents / 100 : 1.0}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  defaultValue={selectedProduct ? selectedProduct.price_cents / 100 : ""}
+                  placeholder="e.g. 1.49"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-              <label className="text-sm font-bold">
-                Weight in Grams
+              <label className="text-xs font-semibold text-slate-700">
+                Weight (grams)
                 <input
                   type="number"
                   name="weightGrams"
                   key={`weight-${selectedProduct?.id || "new"}`}
-                  defaultValue={selectedProduct?.weight_grams || 500}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  defaultValue={selectedProduct?.weight_grams ?? ""}
+                  placeholder="e.g. 500"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-              <label className="text-sm font-bold">
+              <label className="text-xs font-semibold text-slate-700">
                 Package Size / Unit
                 <input
                   name="packageSize"
                   key={`pkg-${selectedProduct?.id || "new"}`}
-                  defaultValue={selectedProduct?.package_size || "1 each"}
+                  defaultValue={selectedProduct?.package_size || ""}
                   placeholder="e.g. 2 for $1 or 1 lb bag"
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-
-              {/* Product Picture upload & link section */}
-              <div className="text-sm font-bold md:col-span-3 panel bg-white p-4 rounded-xl border space-y-3">
-                <span className="block text-xs font-bold uppercase text-muted">
-                  Product Picture (Upload File or Enter Image Link)
-                </span>
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                  {/* Live Preview Box */}
-                  <div className="h-20 w-20 rounded-xl bg-slate-50 border-2 border-dashed border-slate-300 overflow-hidden shrink-0 flex items-center justify-center p-1 shadow-2xs">
-                    {productImagePreview || selectedProduct?.image_asset ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={resolveProductImg(productImagePreview || selectedProduct?.image_asset) || ""}
-                        alt="Product Preview"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLElement).style.display = "none";
-                          const fb = e.currentTarget.nextElementSibling as HTMLElement;
-                          if (fb) fb.classList.remove("hidden");
-                        }}
-                      />
-                    ) : null}
-                    <div
-                      className={`grid h-full w-full place-items-center text-slate-300 ${
-                        productImagePreview || selectedProduct?.image_asset ? "hidden" : ""
-                      }`}
-                    >
-                      <ShoppingBag className="h-7 w-7 text-slate-300" />
-                    </div>
-                  </div>
-
-                  {/* Inputs */}
-                  <div className="grid gap-3 sm:grid-cols-2 flex-1 w-full">
-                    <label className="text-xs font-normal">
-                      <span className="font-bold text-ink block mb-1">Upload Local Image (Max 5MB)</span>
-                      <input
-                        type="file"
-                        name="productFile"
-                        accept="image/*"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) {
-                            if (file.size > 5 * 1024 * 1024) {
-                              alert("File size exceeds 5MB limit. Please choose a smaller image.");
-                              e.target.value = "";
-                              return;
-                            }
-                            const reader = new FileReader();
-                            reader.onload = (event) => {
-                              setProductImagePreview(event.target?.result as string);
-                            };
-                            reader.readAsDataURL(file);
-                          }
-                        }}
-                        className="block w-full text-xs font-normal file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-brand hover:file:bg-blue-100"
-                      />
-                    </label>
-                    <label className="text-xs font-normal">
-                      <span className="font-bold text-ink block mb-1">Or Image Link / Asset Path</span>
-                      <input
-                        name="imageAsset"
-                        placeholder="e.g. assets/images/corn.svg or https://..."
-                        key={`asset-${selectedProduct?.id || "new"}`}
-                        defaultValue={selectedProduct?.image_asset || "assets/images/corn.svg"}
-                        onChange={(e) => setProductImagePreview(e.target.value)}
-                        className="block h-9 w-full rounded-lg border bg-slate-50 px-3 text-xs font-normal"
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <label className="text-sm font-bold md:col-span-3">
-                Instructions for Student
+              <label className="text-xs font-semibold text-slate-700">
+                Student Instructions
                 <input
                   name="instructions"
                   key={`instr-${selectedProduct?.id || "new"}`}
-                  defaultValue={selectedProduct?.instructions || "Find fresh sweet corn in produce and scan the barcode sticker."}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  defaultValue={selectedProduct?.instructions || ""}
+                  placeholder="e.g. Find in produce & scan barcode"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-            </div>
-            <div className="flex gap-2 pt-2">
-              <Button type="submit" loading={false} disabled={isSubmittingProduct} className="bg-navy text-white font-bold">
-                {isSubmittingProduct ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
-                  </>
-                ) : selectedProduct ? (
-                  "Update Product"
-                ) : (
-                  "Add Product"
-                )}
-              </Button>
-              {selectedProduct && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setSelectedProduct(null);
-                    setProductImagePreview(null);
-                  }}
-                >
-                  Clear
-                </Button>
-              )}
+
+              {/* Compact Product Picture Row */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 rounded-xl border border-slate-200/90 bg-[#FAFBFD] p-3 md:col-span-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-white p-1">
+                  {productImagePreview || selectedProduct?.image_asset ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={resolveProductImg(productImagePreview || selectedProduct?.image_asset) || ""}
+                      alt="Product Preview"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-contain"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLElement).style.display = "none";
+                        const fb = e.currentTarget.nextElementSibling as HTMLElement;
+                        if (fb) fb.classList.remove("hidden");
+                      }}
+                    />
+                  ) : null}
+                  <div
+                    className={`grid h-full w-full place-items-center text-slate-300 ${
+                      productImagePreview || selectedProduct?.image_asset ? "hidden" : ""
+                    }`}
+                  >
+                    <ShoppingBag className="h-5 w-5 text-slate-300" />
+                  </div>
+                </div>
+
+                <div className="grid flex-1 w-full gap-2.5 sm:grid-cols-2">
+                  <label className="text-xs">
+                    <span className="mb-1 block text-[11px] font-semibold text-slate-600">Product Photo (max 5MB)</span>
+                    <input
+                      type="file"
+                      name="productFile"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          if (file.size > 5 * 1024 * 1024) {
+                            alert("File size exceeds 5MB limit. Please choose a smaller image.");
+                            e.target.value = "";
+                            return;
+                          }
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            setProductImagePreview(event.target?.result as string);
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                      className="block w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-blue-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                    />
+                  </label>
+                  <label className="text-xs">
+                    <span className="mb-1 block text-[11px] font-semibold text-slate-600">Or Image URL</span>
+                    <input
+                      name="imageAsset"
+                      placeholder="https://..."
+                      key={`asset-${selectedProduct?.id || "new"}`}
+                      defaultValue={selectedProduct?.image_asset || ""}
+                      onChange={(e) => setProductImagePreview(e.target.value)}
+                      className="block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-[#0F1F38] focus:border-blue-600 focus:outline-none"
+                    />
+                  </label>
+                </div>
+              </div>
             </div>
           </form>
 
@@ -1186,143 +1188,157 @@ export function MissionBuilderView({
 
       {/* STAGE 3: READING & FLUENCY */}
       {activeTab === "stage3" && (
-        <form action={async (fd) => { await saveStage3Reading(fd); }} className="panel p-6 space-y-4 max-w-3xl">
-          <h3 className="text-lg font-extrabold text-navy">Stage 3 — Reading Passage & Private Voice Recording</h3>
-          <p className="text-sm text-muted">
-            The Flutter app displays this complete passage. Students record their audio aloud for teacher & parent review.
-          </p>
+        <form
+          action={async (fd) => { await saveStage3Reading(fd); }}
+          className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <h4 className="text-sm font-bold text-[#0F1F38]">Reading Passage &amp; Voice Recording</h4>
+            <Button type="submit" className="h-8 bg-[#0F2440] px-3.5 text-xs font-semibold text-white hover:bg-slate-800">
+              Save Passage
+            </Button>
+          </div>
 
           <input type="hidden" name="missionId" value={mission.id} />
           <input type="hidden" name="stageId" value={stage3?.id || ""} />
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-bold">
+          <div className="grid gap-2.5 md:grid-cols-3">
+            <label className="text-xs font-semibold text-slate-700">
               Passage Title
               <input
                 required
                 name="passageTitle"
-                defaultValue={stage3?.title || mission.passage || "Fresh Corn"}
-                className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                defaultValue={stage3?.title || mission.passage || ""}
+                placeholder="e.g. Fresh Corn"
+                className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
               />
             </label>
-            <label className="text-sm font-bold">
-              Passage Price/Subtitle Detail
+            <label className="text-xs font-semibold text-slate-700">
+              Subtitle / Price Detail
               <input
                 name="passageDetail"
-                defaultValue={mission.passage_detail || "2 for $1"}
-                className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                defaultValue={mission.passage_detail || ""}
+                placeholder="e.g. 2 for $1"
+                className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
               />
             </label>
-            <label className="text-sm font-bold md:col-span-2">
-              Complete Reading Passage Text
-              <textarea
-                required
-                name="passageText"
-                rows={5}
-                defaultValue={
-                  stage3?.passage_text ||
-                  "Fresh sweet corn is in aisle 1. It has soft yellow kernels and green silk. Look for ears with bright green husks!"
-                }
-                className="mt-1 block w-full rounded-lg border p-3 text-sm font-normal"
-              />
-            </label>
-            <label className="text-sm font-bold md:col-span-2">
-              Reading Guidance / Instructions
-              <input
-                name="instructions"
-                defaultValue={stage3?.instructions || "Read the sign aloud and tap the microphone when you are ready to record."}
-                className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
-              />
-            </label>
-            <label className="text-sm font-bold">
-              Maximum Recording Duration (Seconds)
+            <label className="text-xs font-semibold text-slate-700">
+              Max Recording (sec)
               <input
                 type="number"
                 name="durationSeconds"
-                defaultValue={stage3?.duration_seconds || 30}
+                defaultValue={stage3?.duration_seconds ?? ""}
+                placeholder="e.g. 30"
                 min={5}
                 max={180}
-                className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
               />
             </label>
-            <label className="flex items-center gap-3 text-sm font-bold self-center pt-5">
+            <label className="text-xs font-semibold text-slate-700 md:col-span-3">
+              Reading Passage Text
+              <textarea
+                required
+                name="passageText"
+                rows={3}
+                defaultValue={stage3?.passage_text || ""}
+                placeholder="e.g. Fresh sweet corn is in aisle 1. It has soft yellow kernels and green silk."
+                className="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700 md:col-span-2">
+              Instructions
+              <input
+                name="instructions"
+                defaultValue={stage3?.instructions || ""}
+                placeholder="e.g. Read the sign aloud and tap the microphone to record."
+                className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 self-end pb-1.5">
               <input
                 type="checkbox"
                 name="recordingEnabled"
                 defaultChecked={stage3 ? stage3.recording_enabled : true}
-                className="h-5 w-5 rounded border-gray-300 text-brand"
+                className="h-4 w-4 rounded border-slate-300 text-brand"
               />
-              Enable Student Voice Recording
+              Enable Voice Recording
             </label>
           </div>
-          <Button type="submit" className="bg-navy text-white font-bold mt-4">Save Reading Passage</Button>
         </form>
       )}
 
       {/* STAGE 4: MATHEMATICS */}
       {activeTab === "stage4" && (
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-lg font-extrabold text-navy">Stage 4 — Mathematics & Price Comparisons</h3>
-            <p className="text-sm text-muted">Create math problems based on scanned grocery item prices and weights.</p>
-          </div>
-
-          <form action={async (fd) => { await saveStage4Math(fd); }} className="panel p-5 bg-slate-50 border space-y-4">
-            <h4 className="font-extrabold text-ink">Add / Edit Math Question</h4>
+        <div className="space-y-4">
+          <form action={async (fd) => { await saveStage4Math(fd); }} className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <h4 className="text-sm font-bold text-[#0F1F38]">
+                {selectedQuestion ? "Edit Math Question" : "Add Math Question"}
+              </h4>
+              <div className="flex items-center gap-2">
+                {selectedQuestion && (
+                  <Button type="button" variant="secondary" onClick={() => setSelectedQuestion(null)} className="h-8 px-2.5 text-xs">
+                    Cancel
+                  </Button>
+                )}
+                <Button type="submit" className="h-8 bg-[#0F2440] px-3.5 text-xs font-semibold text-white hover:bg-slate-800">
+                  {selectedQuestion ? "Update Question" : "Add Question"}
+                </Button>
+              </div>
+            </div>
             <input type="hidden" name="missionId" value={mission.id} />
             <input type="hidden" name="stageId" value={stage4?.id || ""} />
             <input type="hidden" name="questionId" value={selectedQuestion?.id || ""} />
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="text-sm font-bold">
+            <div className="grid gap-2.5 md:grid-cols-3">
+              <label className="text-xs font-semibold text-slate-700">
                 Question Prompt
                 <input
                   required
                   name="prompt"
-                  defaultValue={selectedQuestion?.prompt_text || "Which one costs more?"}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  key={`s4-prompt-${selectedQuestion?.id || "new"}`}
+                  defaultValue={selectedQuestion?.prompt_text || ""}
+                  placeholder="e.g. Which item costs more?"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
-              <label className="text-sm font-bold">
-                Question Kind
+              <label className="text-xs font-semibold text-slate-700">
+                Question Type
                 <select
                   name="kind"
+                  key={`s4-kind-${selectedQuestion?.id || "new"}`}
                   defaultValue={selectedQuestion?.question_kind || "priceMore"}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 >
-                  <option value="priceMore">priceMore (Which costs more?)</option>
-                  <option value="priceLess">priceLess (Which costs less?)</option>
-                  <option value="weightCompare">weightCompare (Which is heavier?)</option>
-                  <option value="counting">counting (Count items)</option>
-                  <option value="totalCost">totalCost (Addition)</option>
+                  <option value="priceMore">Price comparison (more)</option>
+                  <option value="priceLess">Price comparison (less)</option>
+                  <option value="weightCompare">Weight comparison</option>
+                  <option value="counting">Counting items</option>
+                  <option value="totalCost">Total cost addition</option>
                 </select>
               </label>
-              <label className="text-sm font-bold md:col-span-2">
+              <label className="text-xs font-semibold text-slate-700">
                 Hint
                 <input
                   name="hint"
-                  defaultValue={selectedQuestion?.hint_text || "Look at the price tag."}
-                  className="mt-1 block h-10 w-full rounded-lg border bg-white px-3 text-sm font-normal"
+                  key={`s4-hint-${selectedQuestion?.id || "new"}`}
+                  defaultValue={selectedQuestion?.hint_text || ""}
+                  placeholder="e.g. Compare the price tags."
+                  className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
 
               {/* Dynamic Math Option Pictures */}
-              <OptionPictureManager
-                key={`s4-${selectedQuestion?.id || "new"}`}
-                initialOptions={selectedQuestion?.answer_config?.options || ["apples", "corn"]}
-                initialOptionImages={selectedQuestion?.answer_config?.optionImages || {}}
-                initialCorrect={selectedQuestion?.answer_config?.correct || "apples"}
-                mediaAssets={assets}
-                missionId={mission.id}
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button type="submit" className="bg-navy text-white font-bold">
-                {selectedQuestion ? "Update Question" : "Add Math Question"}
-              </Button>
-              {selectedQuestion && (
-                <Button type="button" variant="secondary" onClick={() => setSelectedQuestion(null)}>Clear</Button>
-              )}
+              <div className="md:col-span-3">
+                <OptionPictureManager
+                  key={`s4-${selectedQuestion?.id || "new"}`}
+                  initialOptions={selectedQuestion?.answer_config?.options || ["", ""]}
+                  initialOptionImages={selectedQuestion?.answer_config?.optionImages || {}}
+                  initialCorrect={selectedQuestion?.answer_config?.correct || ""}
+                  mediaAssets={assets}
+                  missionId={mission.id}
+                />
+              </div>
             </div>
           </form>
 

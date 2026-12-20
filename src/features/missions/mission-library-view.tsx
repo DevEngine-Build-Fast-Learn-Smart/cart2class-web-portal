@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { TableToolbar, TablePagination } from "@/components/ui/table-controls";
 import { deleteMission, toggleMissionStatus } from "./mission-library-actions";
 import { submitMission } from "@/features/dashboard/workflow-actions";
 import { CreateMissionModal } from "./create-mission-modal";
@@ -69,6 +70,8 @@ export function MissionLibraryView({
   const [gradeFilter, setGradeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sharingFilter, setSharingFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
   const [selectedMissionForResults, setSelectedMissionForResults] = useState<Row | null>(null);
   const [selectedMissionForAccess, setSelectedMissionForAccess] = useState<Row | null>(null);
   const [selectedMissionForSchedule, setSelectedMissionForSchedule] = useState<Row | null>(null);
@@ -158,8 +161,15 @@ export function MissionLibraryView({
   const totalCompletedAttempts = attempts.filter((a) => a.status === "completed").length;
   const totalStarsEarned = attempts.reduce((acc, a) => acc + (a.stars_earned || 0), 0);
 
+  const totalPages = Math.max(1, Math.ceil(filteredMissions.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedMissions = filteredMissions.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
+
   return (
-    <main className="page-shell space-y-6">
+    <main className="page-shell space-y-5">
       {/* Toast Notification */}
       {notification && (
         <div className="fixed top-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white shadow-xl animate-in fade-in duration-200">
@@ -210,149 +220,140 @@ export function MissionLibraryView({
       )}
 
       {/* Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line/80 pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
         <div>
           <p className="eyebrow">{role === "admin" ? "A.L.M.A. Administration" : "Teacher Workspace"}</p>
-          <h1 className="mt-1 text-3xl font-extrabold text-navy">Shared Mission Library</h1>
-          <p className="mt-2 text-sm text-muted max-w-2xl">
-            Explore standards-aligned K–2 grocery discovery missions. Edit questions with rich option pictures, toggle live status, inspect student participation, and clone missions for your classroom.
+          <h1 className="mt-0.5 text-2xl font-black tracking-tight text-navy">Shared Mission Library</h1>
+          <p className="mt-0.5 text-sm text-muted">
+            Browse K–2 grocery missions, manage student access and schedules, and track completions.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/${role}/missions?tab=builder`}>
+            <Button variant="secondary" className="h-9 px-3.5 text-xs font-semibold text-navy">
+              Mission Builder
+            </Button>
+          </Link>
           <CreateMissionModal
             role={role}
             stores={stores}
             classes={classes}
             students={students}
             triggerText="Create New Mission"
-            triggerClassName="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 px-5 shadow-sm"
+            triggerClassName="h-9 bg-[#0F2440] px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
           />
-          <Link href={`/${role}/missions`}>
-            <Button variant="secondary" className="border-line text-navy hover:bg-slate-100 font-bold h-11 px-5">
-              Open Mission Builder
-            </Button>
-          </Link>
         </div>
       </div>
 
       {/* KPI Stats Bar */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="panel p-5 bg-white border shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-brand">
-              <LibraryBig className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-muted">Total Missions</p>
-              <p className="text-2xl font-black text-navy">{totalMissions}</p>
-            </div>
+      <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Missions</span>
+            <LibraryBig className="h-4 w-4 text-brand" />
           </div>
+          <p className="mt-2 text-2xl font-black text-navy">{totalMissions}</p>
+          <p className="mt-0.5 text-xs text-slate-500">In mission library</p>
         </div>
 
-        <div className="panel p-5 bg-white border shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-muted">Active in Stores</p>
-              <p className="text-2xl font-black text-navy">{activeMissions}</p>
-            </div>
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active in Stores</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </div>
+          <p className="mt-2 text-2xl font-black text-navy">{activeMissions}</p>
+          <p className="mt-0.5 text-xs text-slate-500">Published missions</p>
         </div>
 
-        <div className="panel p-5 bg-white border shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-purple-50 text-purple-700">
-              <UsersRound className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-muted">Student Completions</p>
-              <p className="text-2xl font-black text-navy">{totalCompletedAttempts}</p>
-            </div>
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Completions</span>
+            <UsersRound className="h-4 w-4 text-purple-600" />
           </div>
+          <p className="mt-2 text-2xl font-black text-navy">{totalCompletedAttempts}</p>
+          <p className="mt-0.5 text-xs text-slate-500">Finished by learners</p>
         </div>
 
-        <div className="panel p-5 bg-white border shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-muted">Class Stars Awarded</p>
-              <p className="text-2xl font-black text-navy">{totalStarsEarned}</p>
-            </div>
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Stars Awarded</span>
+            <Sparkles className="h-4 w-4 text-amber-600" />
           </div>
+          <p className="mt-2 text-2xl font-black text-navy">{totalStarsEarned}</p>
+          <p className="mt-0.5 text-xs text-slate-500">Earned across classes</p>
         </div>
       </section>
 
-      {/* Filter and Search Bar */}
-      <section className="panel p-4 bg-white border space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Search Box */}
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted" />
-            <input
-              type="text"
-              placeholder="Search by mission title or target produce..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-10 w-full rounded-xl border border-line bg-slate-50 pl-10 pr-4 text-sm font-medium transition focus:border-brand focus:bg-white focus:outline-none"
-            />
-          </div>
+      {/* Filter and Search Toolbar + Paginated Grid Container */}
+      <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
+        <TableToolbar
+          search={searchTerm}
+          onSearchChange={(val) => {
+            setSearchTerm(val);
+            setPage(1);
+          }}
+          searchPlaceholder="Search mission title or topic..."
+          hasActiveFilters={Boolean(
+            searchTerm || gradeFilter !== "all" || statusFilter !== "all" || sharingFilter !== "all"
+          )}
+          onClearFilters={() => {
+            setSearchTerm("");
+            setGradeFilter("all");
+            setStatusFilter("all");
+            setSharingFilter("all");
+            setPage(1);
+          }}
+          resultCount={filteredMissions.length}
+          totalCount={missions.length}
+        >
+          <select
+            value={gradeFilter}
+            onChange={(e) => {
+              setGradeFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none"
+          >
+            <option value="all">All Grades</option>
+            <option value="0">Kindergarten</option>
+            <option value="1">1st Grade</option>
+            <option value="2">2nd Grade</option>
+          </select>
 
-          {/* Grade filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase text-muted">Grade:</span>
-            <select
-              value={gradeFilter}
-              onChange={(e) => setGradeFilter(e.target.value)}
-              className="h-10 rounded-xl border border-line bg-slate-50 px-3 text-xs font-bold text-ink focus:border-brand focus:outline-none"
-            >
-              <option value="all">All Grades (K–2)</option>
-              <option value="0">Kindergarten</option>
-              <option value="1">1st Grade</option>
-              <option value="2">2nd Grade</option>
-            </select>
-          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none"
+          >
+            <option value="all">All Statuses</option>
+            <option value="active">Published</option>
+            <option value="draft">Draft</option>
+          </select>
 
-          {/* Status filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase text-muted">Status:</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-10 rounded-xl border border-line bg-slate-50 px-3 text-xs font-bold text-ink focus:border-brand focus:outline-none"
-            >
-              <option value="all">All Statuses</option>
-              <option value="active">Active (Published)</option>
-              <option value="draft">Inactive (Draft)</option>
-            </select>
-          </div>
+          <select
+            value={sharingFilter}
+            onChange={(e) => {
+              setSharingFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none"
+          >
+            <option value="all">All Sharing</option>
+            <option value="approved">Approved</option>
+            <option value="submitted">In Review</option>
+            <option value="rejected">Needs Revisions</option>
+            <option value="featured">Featured</option>
+            <option value="private">Private</option>
+          </select>
+        </TableToolbar>
 
-          {/* Sharing filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase text-muted">Sharing:</span>
-            <select
-              value={sharingFilter}
-              onChange={(e) => setSharingFilter(e.target.value)}
-              className="h-10 rounded-xl border border-line bg-slate-50 px-3 text-xs font-bold text-ink focus:border-brand focus:outline-none"
-            >
-              <option value="all">All Sharing</option>
-              <option value="approved">Approved & Active</option>
-              <option value="submitted">Awaiting Review</option>
-              <option value="rejected">Rejected / Changes Needed</option>
-              <option value="featured">Featured by A.L.M.A.</option>
-              <option value="private">Private / Classroom Drafts</option>
-            </select>
-          </div>
-        </div>
-      </section>
-
-      {/* Mission Cards Grid */}
-      <section className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
-        {filteredMissions.length > 0 ? (
-          filteredMissions.map((m) => {
+        {/* Mission Cards Grid */}
+        <div className="grid gap-4 p-4 md:grid-cols-2 2xl:grid-cols-3">
+          {pagedMissions.length > 0 ? (
+            pagedMissions.map((m) => {
             const metrics = missionMetrics.get(m.id) || {
               totalAttempts: 0,
               completedCount: 0,
@@ -615,15 +616,26 @@ export function MissionLibraryView({
               </article>
             );
           })
-        ) : (
-          <div className="col-span-full panel p-12 text-center space-y-3 bg-white border">
-            <LibraryBig className="mx-auto h-12 w-12 text-muted" />
-            <h3 className="font-black text-navy text-lg">No missions match your search</h3>
-            <p className="text-sm text-muted max-w-sm mx-auto">
-              Try adjusting your search terms or filters above, or create a brand-new mission using the Mission Builder.
-            </p>
-          </div>
-        )}
+          ) : (
+            <div className="col-span-full py-10 text-center space-y-2">
+              <LibraryBig className="mx-auto h-9 w-9 text-slate-300" />
+              <h3 className="font-bold text-navy text-sm">No missions match your search</h3>
+              <p className="text-xs text-muted max-w-sm mx-auto">
+                Try adjusting your filters above, or create a new mission using the Mission Builder.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <TablePagination
+          page={safePage}
+          pageSize={pageSize}
+          totalItems={filteredMissions.length}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          pageSizeOptions={[9, 18, 36]}
+          itemLabel="Per page"
+        />
       </section>
 
       {/* Participants & Results Modal */}
@@ -678,7 +690,7 @@ export function MissionLibraryView({
               <div>
                 <h4 className="text-sm font-extrabold text-navy mb-3">Student Participation Log</h4>
                 {metrics.participants.length > 0 ? (
-                  <div className="panel overflow-hidden border rounded-xl">
+                  <div className="max-h-[340px] overflow-y-auto rounded-xl border">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 border-b font-extrabold uppercase text-muted">
                         <tr>

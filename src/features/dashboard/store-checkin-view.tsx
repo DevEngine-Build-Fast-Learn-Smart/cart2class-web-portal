@@ -1,10 +1,81 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MapPin, QrCode } from "lucide-react";
 import { QrExportButton } from "@/components/shared/code-export";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Badge } from "@/components/ui/badge";
 
 export async function StoreCheckinView({ supabase }: { supabase: SupabaseClient }) {
-  const [{ data: stores }, { data: activeCodes }] = await Promise.all([supabase.from("stores").select("id,name,address,is_active").eq("is_active", true).order("name"), supabase.from("store_checkin_codes").select("id,store_id,is_active,expires_at,created_at").eq("is_active", true).is("revoked_at", null).order("created_at", { ascending: false })]);
+  const [{ data: stores }, { data: activeCodes }] = await Promise.all([
+    supabase.from("stores").select("id,name,address,is_active").eq("is_active", true).order("name"),
+    supabase
+      .from("store_checkin_codes")
+      .select("id,store_id,is_active,expires_at,created_at")
+      .eq("is_active", true)
+      .is("revoked_at", null)
+      .order("created_at", { ascending: false }),
+  ]);
+
   const codeByStore = new Map((activeCodes ?? []).map((code) => [code.store_id, code]));
-  const format = (value: string | null) => value ? new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "No expiry set; valid until revoked or refreshed.";
-  return <main className="page-shell"><p className="eyebrow">Store partner portal</p><h1 className="mt-1 text-3xl font-extrabold">Store check-in QR</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Generate an active Cart2Class check-in code for display at your authorized location. Generating a new code revokes the previous one.</p>{stores?.length ? <div className="mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-3">{stores.map((store) => { const active = codeByStore.get(store.id); return <article className="panel p-5" key={store.id}><div className="flex items-start justify-between gap-3"><div><h2 className="font-extrabold">{store.name}</h2><p className="mt-1 text-sm text-muted">{store.address ?? "Partner location"}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${active ? "bg-teal-50 text-teal-800" : "bg-slate-100 text-slate-700"}`}>{active ? "Active" : "Not generated"}</span></div>{active && <p className="mt-3 text-xs leading-5 text-muted">Generated {format(active.created_at)} · {format(active.expires_at)}</p>}<p className="mt-4 text-xs leading-5 text-muted">Students scan this sign in the authorized Cart2Class student app. The backend validates the rotating code and records only aggregate class participation.</p><div className="mt-4"><QrExportButton type="store" target={{ id: store.id, label: store.name, subtitle: "Store check-in · Scan in the authorized Cart2Class student app" }} /></div></article>; })}</div> : <div className="mt-7"><EmptyState title="No authorized store location" description="Ask an A.L.M.A. administrator to link your account to an active partner store." /></div>}</main>;
+  const formatDate = (value: string | null) =>
+    value ? new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(value)) : "No expiry";
+
+  return (
+    <main className="page-shell space-y-5">
+      <div className="border-b border-slate-200/80 pb-4">
+        <p className="eyebrow">Store partner portal</p>
+        <h1 className="mt-0.5 text-2xl font-black tracking-tight text-navy">Check-in QR</h1>
+        <p className="mt-0.5 text-sm text-muted">
+          Display or refresh your store&apos;s entrance check-in QR sign.
+        </p>
+      </div>
+
+      {stores?.length ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {stores.map((store) => {
+            const active = codeByStore.get(store.id);
+            return (
+              <article
+                key={store.id}
+                className="flex flex-col justify-between gap-3.5 rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-sm font-bold text-[#0F1F38]">{store.name}</h2>
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-slate-500">
+                      <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
+                      <span className="truncate">{store.address ?? "Partner location"}</span>
+                    </p>
+                  </div>
+                  <Badge tone={active ? "green" : "slate"}>{active ? "Active" : "Not issued"}</Badge>
+                </div>
+
+                {active && (
+                  <p className="text-[11px] text-slate-500">
+                    Issued {formatDate(active.created_at)} · {formatDate(active.expires_at)}
+                  </p>
+                )}
+
+                <div className="border-t border-slate-100 pt-3">
+                  <QrExportButton
+                    compact
+                    type="store"
+                    target={{
+                      id: store.id,
+                      label: store.name,
+                      subtitle: "Store check-in · Scan to begin a Cart2Class mission",
+                    }}
+                  />
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+          <QrCode className="mx-auto h-8 w-8 text-slate-300" />
+          <p className="mt-2 text-sm font-bold text-navy">No store location linked</p>
+          <p className="mt-1 text-xs text-muted">Ask an administrator to link your account to an active store.</p>
+        </div>
+      )}
+    </main>
+  );
 }

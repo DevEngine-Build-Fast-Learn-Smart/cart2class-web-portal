@@ -39,7 +39,7 @@ type QuickActionItem = {
 const quickActions: Record<Role, QuickActionItem[]> = {
   admin: [
     { label: "Add School", href: "/admin/schools", icon: School },
-    { label: "Enroll Student", href: "/admin/users", icon: UserPlus },
+    { label: "Enroll Student", href: "/admin/students", icon: UserPlus },
     { label: "Add Store", href: "/admin/stores", icon: Store },
     {
       label: "Build Mission",
@@ -72,8 +72,8 @@ const quickActions: Record<Role, QuickActionItem[]> = {
 };
 
 const sectionTitles: Record<string, string> = {
-  schools: "Schools & Classes",
-  users: "Users & Students",
+  schools: "Schools",
+  users: "Users",
   stores: "Partner Stores",
   missions: "Missions",
   barcodes: "QR & Barcodes",
@@ -204,7 +204,11 @@ export function PortalHeaderActions({
   }, [profile.display_name, profile.avatar_url]);
 
   const slug = pathname.split("/").filter(Boolean)[1];
-  const currentTitle = slug ? sectionTitles[slug] ?? slug : "Overview";
+  const currentTitle = slug
+    ? role === "admin" && slug === "students"
+      ? "Students"
+      : (sectionTitles[slug] ?? slug)
+    : "Overview";
 
   const initials = displayName
     .split(" ")
