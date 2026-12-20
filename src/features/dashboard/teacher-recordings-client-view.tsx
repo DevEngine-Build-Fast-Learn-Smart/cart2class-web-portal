@@ -34,8 +34,9 @@ export function TeacherRecordingsClientView({
 
   const q = search.trim().toLowerCase();
   const filtered = recordings.filter((rec) => {
-    if (statusFilter === "pending" && rec.review_status === "reviewed") return false;
+    if (statusFilter === "pending" && rec.review_status !== "pending") return false;
     if (statusFilter === "reviewed" && rec.review_status !== "reviewed") return false;
+    if (statusFilter === "retry_requested" && rec.review_status !== "retry_requested") return false;
     if (!q) return true;
     return (
       rec.student_name.toLowerCase().includes(q) ||
@@ -85,7 +86,8 @@ export function TeacherRecordingsClientView({
           >
             <option value="all">All Statuses</option>
             <option value="pending">Pending</option>
-            <option value="reviewed">Reviewed</option>
+            <option value="reviewed">Approved</option>
+            <option value="retry_requested">Needs Retry</option>
           </select>
         </TableToolbar>
 
@@ -101,8 +103,20 @@ export function TeacherRecordingsClientView({
                     <h2 className="truncate text-sm font-bold text-[#0F1F38]">{recording.student_name}</h2>
                     <p className="text-xs text-slate-500">{formatDate(recording.recorded_at)}</p>
                   </div>
-                  <Badge tone={recording.review_status === "reviewed" ? "green" : "amber"}>
-                    {recording.review_status}
+                  <Badge
+                    tone={
+                      recording.review_status === "reviewed"
+                        ? "green"
+                        : recording.review_status === "retry_requested"
+                          ? "red"
+                          : "amber"
+                    }
+                  >
+                    {recording.review_status === "reviewed"
+                      ? "Approved"
+                      : recording.review_status === "retry_requested"
+                        ? "Needs Retry"
+                        : "Pending"}
                   </Badge>
                 </div>
 
@@ -114,20 +128,23 @@ export function TeacherRecordingsClientView({
                     name="feedback"
                     defaultValue={recording.reviewer_feedback ?? ""}
                     rows={2}
-                    placeholder="Add feedback..."
+                    placeholder="Add encouraging feedback or retry guidance..."
                     className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-ink focus:border-blue-600 focus:outline-none"
                   />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-600">
-                      <input
-                        name="requestAnother"
-                        type="checkbox"
-                        className="h-3.5 w-3.5 rounded border-slate-300 text-brand"
-                      />
-                      Request retry
-                    </label>
-                    <SubmitButton className="h-7 rounded-lg bg-[#0F2440] px-3 text-xs font-semibold text-white hover:bg-slate-800">
-                      Save Review
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <SubmitButton
+                      name="decision"
+                      value="retry"
+                      className="h-8 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      Mark Wrong / Retry
+                    </SubmitButton>
+                    <SubmitButton
+                      name="decision"
+                      value="approved"
+                      className="h-8 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      Approve & Share with Parent
                     </SubmitButton>
                   </div>
                 </form>

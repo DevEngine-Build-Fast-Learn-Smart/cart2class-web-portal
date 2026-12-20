@@ -121,8 +121,14 @@ export async function publishMission(formData: FormData) {
 
 export async function reviewRecording(formData: FormData) {
   const access = await requireRole("teacher"); if (access.unavailable || !access.supabase) return;
-  await access.supabase.rpc("review_reading_recording", { p_recording_id: String(formData.get("recordingId") ?? ""), p_feedback: String(formData.get("feedback") ?? ""), p_request_another: formData.get("requestAnother") === "on" });
-  refresh("/teacher/recordings", "/parent/recordings", "/teacher");
+  const decision = String(formData.get("decision") ?? "").trim();
+  const requestAnother = decision === "retry" || formData.get("requestAnother") === "on";
+  await access.supabase.rpc("review_reading_recording", {
+    p_recording_id: String(formData.get("recordingId") ?? ""),
+    p_feedback: String(formData.get("feedback") ?? ""),
+    p_request_another: requestAnother
+  });
+  refresh("/teacher/recordings", "/teacher/leaderboard", "/teacher/classes", "/parent/recordings", "/parent/children", "/parent/leaderboard", "/admin/leaderboard", "/teacher");
 }
 
 export async function transitionReward(formData: FormData) {

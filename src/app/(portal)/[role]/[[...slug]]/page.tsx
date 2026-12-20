@@ -1047,6 +1047,7 @@ export default async function PortalPage({
                 "id,student_id,storage_path,review_status,reviewer_feedback,recorded_at",
               )
               .in("student_id", linkedStudentIds)
+              .eq("review_status", "reviewed")
               .order("recorded_at", { ascending: false }),
             supabase
               .from("reward_goals")

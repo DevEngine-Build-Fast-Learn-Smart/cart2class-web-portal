@@ -23,10 +23,31 @@ export async function RoleSectionView({ role, slug, supabase }: { role: "parent"
     if (slug === "classes") { const [{ data: classes }, { data: students }] = await Promise.all([supabase.from("classes").select("id,name,grade_level,school_year").order("grade_level"), supabase.from("students").select("id,class_id")] ); return <main className="page-shell"><p className="eyebrow">Teacher portal</p><h1 className="mt-1 text-3xl font-extrabold">Classes</h1><section className="mt-7 grid gap-4 md:grid-cols-2">{classes?.length ? classes.map((classroom) => <article className="panel p-5" key={classroom.id}><Badge tone="purple">Grade {classroom.grade_level}</Badge><h2 className="mt-3 text-lg font-extrabold">{classroom.name}</h2><p className="mt-2 text-sm text-muted">{classroom.school_year} · {(students ?? []).filter((student) => student.class_id === classroom.id).length} authorized students</p></article>) : <EmptyState title="No assigned classes" description="Your administrator must assign a class before roster data is shown." />}</section></main>; }
     if (slug === "library") { const { data: missions } = await supabase.from("missions").select("id,title,description,grade_min,grade_max,estimated_minutes,sharing_status").in("sharing_status", ["approved", "featured"]).order("updated_at", { ascending: false }); return <main className="page-shell"><p className="eyebrow">Teacher portal</p><h1 className="mt-1 text-3xl font-extrabold">Mission library</h1><section className="mt-7 grid gap-4 md:grid-cols-2">{missions?.length ? missions.map((mission) => <article className="panel p-5" key={mission.id}><Badge tone="green">{mission.sharing_status}</Badge><h2 className="mt-3 text-lg font-extrabold">{mission.title}</h2><p className="mt-2 text-sm leading-6 text-muted">{mission.description}</p><p className="mt-3 text-xs text-muted">Grades {mission.grade_min}–{mission.grade_max} · {mission.estimated_minutes} min</p></article>) : <EmptyState title="No shared missions" description="Approved shared missions will appear here." />}</section></main>; }
     if (slug === "recordings") {
-      const [{ data: recordings }, { data: students }] = await Promise.all([
-        supabase.from("reading_recordings").select("id,student_id,storage_path,review_status,reviewer_feedback,recorded_at").order("recorded_at", { ascending: false }),
-        supabase.from("students").select("id,first_name,last_initial")
-      ]);
+      const { data: { user } } = await supabase.auth.getUser();
+      const { data: tLinks } = user
+        ? await supabase
+            .from("teacher_class_assignments")
+            .select("class_id")
+            .eq("teacher_user_id", user.id)
+            .eq("is_active", true)
+        : { data: [] as { class_id: string }[] };
+      const myClassIds = (tLinks ?? []).map((t) => t.class_id);
+
+      const { data: students } = myClassIds.length
+        ? await supabase
+            .from("students")
+            .select("id,first_name,last_initial")
+            .in("class_id", myClassIds)
+        : { data: [] as { id: string; first_name: string; last_initial: string | null }[] };
+      const myStudentIds = (students ?? []).map((s) => s.id);
+
+      const { data: recordings } = myStudentIds.length
+        ? await supabase
+            .from("reading_recordings")
+            .select("id,student_id,storage_path,review_status,reviewer_feedback,recorded_at")
+            .in("student_id", myStudentIds)
+            .order("recorded_at", { ascending: false })
+        : { data: [] as any[] };
       const recordingsWithUrls = await Promise.all(
         (recordings ?? []).map(async (rec) => {
           let playbackUrl: string | null = null;
