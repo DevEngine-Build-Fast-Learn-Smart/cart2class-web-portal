@@ -206,12 +206,12 @@ export async function createNewMission(formData: FormData) {
       mission_version_id: newVersion.id,
       stage_key: "fluency",
       stage_order: 3,
-      title: "",
-      prompt_text: "",
+      title: "Stage 3: Reading Fluency",
+      prompt_text: "Read the story out loud.",
       passage_text: null,
       instructions: null,
       recording_enabled: true,
-      duration_seconds: null
+      duration_seconds: 120
     },
     {
       mission_version_id: newVersion.id,
@@ -231,6 +231,22 @@ export async function createNewMission(formData: FormData) {
 
   if (stagesErr || !createdStages) {
     return { error: stagesErr?.message || "Failed to create mission stages." };
+  }
+
+  // Save uploaded cover image into mission_assets library for reuse across future missions
+  if (coverImageUrl && coverImageUrl.startsWith("http")) {
+    try {
+      await adminClient.from("mission_assets").insert({
+        mission_id: newMission.id,
+        asset_path: coverImageUrl,
+        cdn_url: coverImageUrl,
+        content_type: coverFile?.type || "image/png",
+        label: title,
+        uploaded_by: access.profile.id,
+      });
+    } catch {
+      // non-fatal
+    }
   }
 
   // Assign mission to selected classrooms and individual students

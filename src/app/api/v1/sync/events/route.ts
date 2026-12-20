@@ -46,19 +46,84 @@ export async function POST(request: Request) {
     };
     const { error: runError } = await supabase.from("mission_runs").upsert(run, { onConflict: "student_id,mission_id" });
     if (runError) throw runError;
+
+    // Sync into mission_attempts so Teacher, Parent, and Admin portals update in real time
+    try {
+      const attemptClientEventId = `${session.student_id}:${assignment.mission_id}`;
+      const isRealAssignment = isUuid(assignment.id);
+      const { data: existingAttempt } = await supabase
+        .from("mission_attempts")
+        .select("id,status,stars_earned,completed_at")
+        .eq("client_event_id", attemptClientEventId)
+        .maybeSingle();
+
+      const alreadyCompleted = existingAttempt?.status === "completed";
+      const finalComplete = complete || alreadyCompleted;
+
+      await supabase.from("mission_attempts").upsert(
+        {
+          client_event_id: attemptClientEventId,
+          student_id: session.student_id,
+          assignment_id: isRealAssignment ? assignment.id : null,
+          mission_version_id: assignment.mission_version_id,
+          status: finalComplete ? "completed" : "started",
+          completed_at: finalComplete
+            ? (existingAttempt?.completed_at ?? payload.completedAt ?? new Date().toISOString())
+            : null,
+          stars_earned: finalComplete ? Math.max(existingAttempt?.stars_earned ?? 0, mission.stars) : 0,
+          sync_status: "synced",
+        },
+        { onConflict: "client_event_id" }
+      );
+    } catch (attemptSyncErr) {
+      console.error("Failed to sync mission_attempts", attemptSyncErr);
+    }
+
     if (event.kind !== "recording" && Array.isArray(payload.attempts)) {
       const rows = payload.attempts
         .filter((attempt: unknown) => typeof attempt === "object" && attempt)
-        .map((attempt: any) => ({ student_id: session.student_id, mission_id: assignment.mission_id, question_id: String(attempt.questionId), choice: String(attempt.choice), is_correct: attempt.correct === true, attempt_id: String(attempt.attemptId), created_at: attempt.createdAt ?? new Date().toISOString() }));
+        .map((attempt: any) => ({
+          student_id: session.student_id,
+          mission_id: assignment.mission_id,
+          question_id: String(attempt.questionId),
+          choice: String(attempt.choice),
+          is_correct: attempt.correct === true,
+          attempt_id: String(attempt.attemptId),
+          created_at: attempt.createdAt ?? new Date().toISOString(),
+        }));
       if (rows.length) {
-        const { error } = await supabase.from("question_attempts").insert(rows);
-        if (error) throw error;
+        const { error } = await supabase
+          .from("question_attempts")
+          .upsert(rows, { onConflict: "attempt_id", ignoreDuplicates: true });
+        if (error) {
+          console.error("Non-fatal question_attempts upsert warning", error);
+        }
       }
     }
     if (complete) {
-      const { data: reward } = await supabase.from("reward_goals").select("id,current_stars,target_stars").eq("class_id", classId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const { data: reward } = await supabase
+        .from("reward_goals")
+        .select("id,current_stars,target_stars")
+        .eq("class_id", classId)
+        .eq("status", "active")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
       if (reward) {
-        await supabase.from("reward_goals").update({ current_stars: Math.min(reward.current_stars + mission.stars, reward.target_stars) }).eq("id", reward.id);
+        await supabase
+          .from("reward_goals")
+          .update({ current_stars: Math.min(reward.current_stars + mission.stars, reward.target_stars) })
+          .eq("id", reward.id);
+      } else {
+        await supabase.from("reward_goals").insert({
+          class_id: classId,
+          store_id: payload.storeId ?? null,
+          title: "Classroom Star Goal",
+          description: "Earned by completing Cart2Class missions!",
+          current_stars: mission.stars,
+          target_stars: 100,
+          status: "active",
+        });
       }
     }
 

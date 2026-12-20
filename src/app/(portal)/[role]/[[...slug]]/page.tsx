@@ -24,6 +24,7 @@ import { MissionBuilderView } from "@/features/missions/mission-builder-view";
 import { MissionBuilderStartView } from "@/features/missions/mission-builder-start-view";
 import { MissionLibraryView } from "@/features/missions/mission-library-view";
 import { QrBarcodeManagementView } from "@/features/dashboard/qr-barcode-management-view";
+import { AssetLibraryView } from "@/features/dashboard/asset-library-view";
 
 type Row = Record<string, any>;
 
@@ -106,6 +107,11 @@ export default async function PortalPage({
         {...data}
       />
     );
+  } else if (
+    currentSlug === "assets" &&
+    (role === "admin" || role === "teacher" || role === "store")
+  ) {
+    content = <AssetLibraryView role={role} />;
   } else if (currentSlug === "barcodes") {
     let scopedClassIds: string[] | null = null;
     let scopedStoreIds: string[] | null = null;

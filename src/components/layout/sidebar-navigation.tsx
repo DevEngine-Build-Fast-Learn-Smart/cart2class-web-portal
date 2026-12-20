@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   FileText,
   GraduationCap,
+  Images,
   LibraryBig,
   LineChart,
   Presentation,
@@ -56,6 +57,7 @@ const navGroups: Record<Role, NavigationGroup[]> = {
       items: [
         { name: "Missions", href: "/teacher/missions", icon: ClipboardCheck },
         { name: "Mission library", href: "/teacher/library", icon: LibraryBig },
+        { name: "Library", href: "/teacher/assets", icon: Images },
         { name: "QR & Barcodes", href: "/teacher/barcodes", icon: Barcode },
       ],
     },
@@ -68,6 +70,7 @@ const navGroups: Record<Role, NavigationGroup[]> = {
         { name: "Check-in QR", href: "/store/check-in", icon: QrCode },
         { name: "QR & Barcodes", href: "/store/barcodes", icon: Barcode },
         { name: "Products", href: "/store/products", icon: LibraryBig },
+        { name: "Library", href: "/store/assets", icon: Images },
         { name: "Class participation", href: "/store/participation", icon: UsersRound },
         { name: "Rewards", href: "/store/rewards", icon: Trophy },
       ],
@@ -98,6 +101,7 @@ const navGroups: Record<Role, NavigationGroup[]> = {
       items: [
         { name: "Missions", href: "/admin/missions", icon: ClipboardCheck },
         { name: "Mission library", href: "/admin/library", icon: LibraryBig },
+        { name: "Library", href: "/admin/assets", icon: Images },
         { name: "Review queue", href: "/admin/reviews", icon: BookOpenCheck },
         { name: "QR & Barcodes", href: "/admin/barcodes", icon: Barcode },
       ],

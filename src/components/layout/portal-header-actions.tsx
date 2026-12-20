@@ -78,6 +78,7 @@ const sectionTitles: Record<string, string> = {
   missions: "Missions",
   barcodes: "QR & Barcodes",
   library: "Mission Library",
+  assets: "Library",
   reviews: "Review Queue",
   reports: "Reports",
   legal: "Legal & Policies",

@@ -9,6 +9,8 @@ import {
   Loader2,
   Upload,
   Link as LinkIcon,
+  Image as ImageIcon,
+  Check,
   Trash2,
   Search
 } from "lucide-react";
@@ -62,10 +64,25 @@ export function CreateMissionModal({
   const [studentSearch, setStudentSearch] = useState("");
 
   // Cover Image State
-  const [coverSource, setCoverSource] = useState<"upload" | "url">("upload");
+  const [coverSource, setCoverSource] = useState<"upload" | "library" | "url">("upload");
   const [coverImageUrl, setCoverImageUrl] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [libraryAssets, setLibraryAssets] = useState<{ id: string; url: string; label: string }[]>([]);
+  const [loadingLibrary, setLoadingLibrary] = useState(false);
+
+  const loadLibraryAssets = async () => {
+    setLoadingLibrary(true);
+    try {
+      const res = await fetch("/api/mission-assets");
+      const data = await res.json();
+      if (Array.isArray(data?.assets)) setLibraryAssets(data.assets);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingLibrary(false);
+    }
+  };
 
   const handleOpen = () => {
     setTitle("");
@@ -167,7 +184,7 @@ export function CreateMissionModal({
 
       if (coverSource === "upload" && coverFile) {
         formData.set("coverFile", coverFile);
-      } else if (coverSource === "url" && coverImageUrl.trim()) {
+      } else if ((coverSource === "url" || coverSource === "library") && coverImageUrl.trim()) {
         formData.set("coverImageUrl", coverImageUrl.trim());
       }
 
@@ -366,6 +383,18 @@ export function CreateMissionModal({
                     </button>
                     <button
                       type="button"
+                      onClick={() => {
+                        setCoverSource("library");
+                        if (libraryAssets.length === 0) loadLibraryAssets();
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition ${
+                        coverSource === "library" ? "bg-[#0F2440] text-white" : "text-slate-500 hover:text-slate-700"
+                      }`}
+                    >
+                      <ImageIcon className="h-3 w-3" /> Library
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setCoverSource("url")}
                       className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition ${
                         coverSource === "url" ? "bg-[#0F2440] text-white" : "text-slate-500 hover:text-slate-700"
@@ -414,6 +443,46 @@ export function CreateMissionModal({
                       <span>Choose PNG, JPG, or SVG (max 5MB)</span>
                     </div>
                   )
+                ) : coverSource === "library" ? (
+                  <div className="space-y-2">
+                    {loadingLibrary ? (
+                      <div className="flex items-center justify-center gap-2 py-4 text-xs text-slate-500">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading saved images...
+                      </div>
+                    ) : libraryAssets.length === 0 ? (
+                      <p className="rounded-lg border border-slate-200 bg-white px-3 py-3 text-center text-xs text-slate-500">
+                        No images in library yet. Upload an image first and it will appear here automatically.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-36 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
+                        {libraryAssets.map((asset) => {
+                          const selected = coverImageUrl === asset.url;
+                          return (
+                            <button
+                              key={asset.id}
+                              type="button"
+                              onClick={() => {
+                                setCoverFile(null);
+                                setCoverImageUrl(asset.url);
+                                setCoverPreview(asset.url);
+                              }}
+                              className={`relative overflow-hidden rounded-lg border-2 aspect-square transition ${
+                                selected ? "border-brand ring-2 ring-brand/30" : "border-slate-200 hover:border-slate-400"
+                              }`}
+                              title={asset.label}
+                            >
+                              <img src={asset.url} alt={asset.label} className="h-full w-full object-cover" />
+                              {selected && (
+                                <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-brand text-white">
+                                  <Check className="h-2.5 w-2.5" />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="flex items-center gap-2">
                     <input
