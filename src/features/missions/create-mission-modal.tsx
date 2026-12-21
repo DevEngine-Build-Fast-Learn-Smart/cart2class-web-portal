@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createNewMission } from "@/features/dashboard/mission-builder-actions";
+import { compressImage } from "@/lib/utils/image-compression";
 
 type StoreItem = Record<string, any>;
 type ClassItem = Record<string, any>;
@@ -112,8 +113,9 @@ export function CreateMissionModal({
     setIsOpen(false);
   };
 
-  const handleCoverFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleCoverFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    const file = picked ? await compressImage(picked, { maxDimension: 1600 }) : null;
     if (file) {
       setCoverFile(file);
       setCoverPreview(URL.createObjectURL(file));

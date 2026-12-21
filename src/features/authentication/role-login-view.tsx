@@ -1,309 +1,293 @@
 import Link from "next/link";
-import { BrandLogo, BrandName, BrandOrganization } from "@/components/shared/brand-logo";
+import type { CSSProperties } from "react";
 import {
   ArrowLeft,
-  ArrowUpRight,
-  ShieldCheck,
-  Sparkles,
+  Check,
   GraduationCap,
   HeartHandshake,
+  ShieldCheck,
   Store,
-  ShieldAlert
+  type LucideIcon,
 } from "lucide-react";
+import { BrandLogo, BrandName, BrandOrganization } from "@/components/shared/brand-logo";
 import { LoginForm } from "./login-form";
 import type { Role } from "@/types/domain";
 
 const publicLinks = [
   ["Privacy", "/privacy-policy"],
   ["Terms", "/terms-and-conditions"],
-  ["Data deletion", "/data-deletion"],
   ["Child safety", "/child-safety"],
-  ["About", "/about"],
-  ["Contact", "/contact"]
+  ["Data deletion", "/data-deletion"],
+  ["Contact", "/contact"],
 ] as const;
 
 interface RoleTheme {
-  name: string;
-  badgeLabel: string;
-  badgeIcon: any;
-  leftBg: string;
-  glowTop: string;
-  glowBottom: string;
-  tagColor: string;
-  tagText: string;
+  portalName: string;
+  icon: LucideIcon;
+  panel: string;
+  aisle: string;
+  eyebrow: string;
   headline: string;
+  points: readonly string[];
+  footnote: string;
+  title: string;
   subtitle: string;
-  securityText: string;
-  securityColor: string;
-  badgePillClass: string;
-  buttonClass: string;
-  cardEyebrow: string;
-  cardTitle: string;
-  cardSubtitle: string;
-  accentHex: string;
+  accent: string;
+  accentHover: string;
+  accentSoft: string;
+  accentText?: string;
 }
 
 const roleThemes: Record<Role, RoleTheme> = {
-  admin: {
-    name: "Super Admin",
-    badgeLabel: "Super Admin",
-    badgeIcon: ShieldAlert,
-    leftBg: "bg-gradient-to-br from-[#071329] via-[#0F2342] to-[#142B4A]",
-    glowTop: "bg-blue-400/20",
-    glowBottom: "bg-cyan-400/15",
-    tagColor: "text-cyan-300",
-    tagText: "A.L.M.A. DISTRICT GOVERNANCE & OVERSIGHT",
-    headline: "Orchestrate district learning at community scale.",
-    subtitle:
-      "Manage curriculum standards, school enrollments, store partnerships, and enterprise COPPA compliance across your entire learning network.",
-    securityText: "Certified FERPA & COPPA Enterprise Governance",
-    securityColor: "text-cyan-300",
-    badgePillClass: "bg-blue-50 text-blue-800 border-blue-200",
-    buttonClass: "w-full h-11 text-base font-bold bg-[#142B4A] hover:bg-[#1C3B66] text-white shadow-lg shadow-blue-950/20",
-    cardEyebrow: "SUPER ADMIN ACCESS",
-    cardTitle: "Super Admin Sign In",
-    cardSubtitle: "Sign in with your authorized district or system administrator credentials.",
-    accentHex: "#142B4A"
+  teacher: {
+    portalName: "Teacher Portal",
+    icon: GraduationCap,
+    panel: "bg-gradient-to-br from-[#2E1065] via-[#4C1D95] to-[#5B21B6]",
+    aisle: "01",
+    eyebrow: "For classroom educators",
+    headline: "Bring your classroom into the neighborhood.",
+    points: [
+      "Build and schedule K–2 grocery missions",
+      "Print passwordless student QR login cards",
+      "Review reading recordings and class stars",
+    ],
+    footnote: "Standards-aligned K–2 literacy & math",
+    title: "Sign in to the Teacher Portal",
+    subtitle: "Manage your classes, missions and student progress.",
+    accent: "#6D28D9",
+    accentHover: "#5B21B6",
+    accentSoft: "rgba(109,40,217,0.15)",
   },
   parent: {
-    name: "Parents & Guardians",
-    badgeLabel: "Parent Portal",
-    badgeIcon: HeartHandshake,
-    leftBg: "bg-gradient-to-br from-[#78350F] via-[#92400E] to-[#B45309]",
-    glowTop: "bg-amber-300/30",
-    glowBottom: "bg-yellow-400/25",
-    tagColor: "text-amber-200",
-    tagText: "FAMILY DISCOVERY & HOME LEARNING",
+    portalName: "Parent & Family Portal",
+    icon: HeartHandshake,
+    panel: "bg-gradient-to-br from-[#5A2A0C] via-[#7C3A0E] to-[#9A4A0B]",
+    aisle: "02",
+    eyebrow: "For parents & guardians",
     headline: "Turn every aisle into a joyful learning quest.",
-    subtitle:
-      "Track your child's phonics achievements, listen to in-store reading recordings, and celebrate real-world grocery store learning milestones together.",
-    securityText: "100% Kid Safe & COPPA Privacy Protected",
-    securityColor: "text-amber-200",
-    badgePillClass: "bg-amber-50 text-amber-900 border-amber-300",
-    buttonClass: "w-full h-11 text-base font-bold bg-[#D97706] hover:bg-[#B45309] text-white shadow-lg shadow-amber-900/20",
-    cardEyebrow: "PARENT & GUARDIAN ACCESS",
-    cardTitle: "Parent Portal Sign In",
-    cardSubtitle: "Sign in with your family account or school-provided invitation code.",
-    accentHex: "#D97706"
-  },
-  teacher: {
-    name: "Teachers",
-    badgeLabel: "Teacher Workspace",
-    badgeIcon: GraduationCap,
-    leftBg: "bg-gradient-to-br from-[#3B0764] via-[#581C87] to-[#4C1D95]",
-    glowTop: "bg-purple-400/25",
-    glowBottom: "bg-fuchsia-400/20",
-    tagColor: "text-purple-200",
-    tagText: "CLASSROOM EXTENSION & REAL-WORLD PRACTICE",
-    headline: "Bring your classroom into the neighborhood.",
-    subtitle:
-      "Assign standards-aligned grocery missions, track phonemic mastery, review student voice recordings, and celebrate class reward goals in real time.",
-    securityText: "Standards-Aligned K-2 Literacy & Math Tools",
-    securityColor: "text-purple-200",
-    badgePillClass: "bg-purple-50 text-purple-900 border-purple-200",
-    buttonClass: "w-full h-11 text-base font-bold bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-lg shadow-purple-950/20",
-    cardEyebrow: "TEACHER WORKSPACE",
-    cardTitle: "Teacher Sign In",
-    cardSubtitle: "Sign in to manage your classes, student missions, and learning telemetry.",
-    accentHex: "#7C3AED"
+    points: [
+      "Follow your child’s missions and earned stars",
+      "Listen to saved reading clips, privately",
+      "Link children with a school invite code",
+    ],
+    footnote: "Child-safe, ad-free & COPPA-aligned",
+    title: "Sign in to the Parent Portal",
+    subtitle: "Use your family account email and password.",
+    accent: "#D97706",
+    accentHover: "#B45309",
+    accentSoft: "rgba(217,119,6,0.18)",
   },
   store: {
-    name: "Store Partners",
-    badgeLabel: "Store Kiosk",
-    badgeIcon: Store,
-    leftBg: "bg-gradient-to-br from-[#022C22] via-[#064E3B] to-[#065F46]",
-    glowTop: "bg-emerald-400/25",
-    glowBottom: "bg-teal-400/20",
-    tagColor: "text-emerald-200",
-    tagText: "COMMUNITY RETAIL PARTNER NETWORK",
-    headline: "Transform your store into a community classroom.",
-    subtitle:
-      "Verify kid-friendly discovery carts, scan educational produce barcodes, celebrate learner milestones, and give back to local school families.",
-    securityText: "Verified Community Store Partner Kiosk",
-    securityColor: "text-emerald-200",
-    badgePillClass: "bg-emerald-50 text-emerald-900 border-emerald-200",
-    buttonClass: "w-full h-11 text-base font-bold bg-[#059669] hover:bg-[#047857] text-white shadow-lg shadow-emerald-950/20",
-    cardEyebrow: "STORE PARTNER KIOSK",
-    cardTitle: "Store Partner Sign In",
-    cardSubtitle: "Sign in to access your store kiosk, barcode catalog, and school check-ins.",
-    accentHex: "#059669"
-  }
+    portalName: "Store Partner Portal",
+    icon: Store,
+    panel: "bg-gradient-to-br from-[#022C22] via-[#064E3B] to-[#065F46]",
+    aisle: "03",
+    eyebrow: "For partner grocery stores",
+    headline: "Turn your store into a community classroom.",
+    points: [
+      "Manage storefront check-in QR signs",
+      "Map produce and grocery barcodes",
+      "Coordinate class reward pickups",
+    ],
+    footnote: "Aggregate data only, never student identities",
+    title: "Sign in to the Store Portal",
+    subtitle: "Access your check-in codes, barcode catalog and rewards.",
+    accent: "#047857",
+    accentHover: "#065F46",
+    accentSoft: "rgba(4,120,87,0.16)",
+  },
+  admin: {
+    portalName: "Administrator Portal",
+    icon: ShieldCheck,
+    panel: "bg-gradient-to-br from-[#071329] via-[#0F2342] to-[#16335A]",
+    aisle: "04",
+    eyebrow: "For district & program staff",
+    headline: "Run the whole learning network from one place.",
+    points: [
+      "Govern schools, classes and rosters",
+      "Review and approve shared curriculum",
+      "Manage partnerships, policies and audit logs",
+    ],
+    footnote: "COPPA & FERPA-aligned governance",
+    title: "Sign in to the Admin Portal",
+    subtitle: "Authorized district and program administrators only.",
+    accent: "#0F2440",
+    accentHover: "#1C3B66",
+    accentSoft: "rgba(37,99,235,0.16)",
+    accentText: "#1D4ED8",
+  },
 };
 
-const allRoles: { role: Role; label: string; url: string }[] = [
-  { role: "admin", label: "Admin", url: "/admin" },
+const roleTabs: { role: Role; label: string; url: string }[] = [
   { role: "teacher", label: "Teacher", url: "/teacher" },
   { role: "parent", label: "Parent", url: "/parent" },
-  { role: "store", label: "Store", url: "/store" }
+  { role: "store", label: "Store", url: "/store" },
+  { role: "admin", label: "Admin", url: "/admin" },
 ];
+
+/* Compact spacing kicks in on short viewports so the page never needs to scroll. */
+const short = "[@media(max-height:760px)]";
 
 export function RoleLoginView({ role }: { role: Role }) {
   const theme = roleThemes[role];
-  const BadgeIcon = theme.badgeIcon;
-  const otherRoles = allRoles.filter((r) => r.role !== role);
+  const Icon = theme.icon;
+  const accentVars = {
+    "--accent": theme.accent,
+    "--accent-hover": theme.accentHover,
+    "--accent-soft": theme.accentSoft,
+    "--accent-text": theme.accentText ?? theme.accent,
+  } as CSSProperties;
 
   return (
-    <main className="grid min-h-screen bg-white lg:h-screen lg:overflow-hidden lg:grid-cols-[1.08fr_.92fr]">
-      {/* 1. LEFT BRAND PANEL (Zero-scroll full-height split) */}
-      <section
-        className={`relative hidden overflow-hidden ${theme.leftBg} px-10 py-8 text-white lg:flex lg:flex-col lg:justify-between xl:px-14 xl:py-10 transition-colors duration-500`}
+    <main style={accentVars} className="flex h-dvh overflow-hidden bg-[#FAF8F3] text-[#0F1F38]">
+      {/* LEFT: role panel (desktop) */}
+      <aside
+        className={`relative hidden w-[46%] max-w-[760px] shrink-0 flex-col justify-between overflow-hidden px-12 py-10 text-white lg:flex xl:px-16 ${short}:py-7 ${theme.panel}`}
       >
-        {/* Subtle Ambient Glows */}
         <div
-          className={`pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full ${theme.glowTop} blur-3xl`}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_top_right,black_20%,transparent_70%)]"
         />
         <div
-          className={`pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full ${theme.glowBottom} blur-3xl`}
+          aria-hidden
+          className="pointer-events-none absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-white/10 blur-3xl"
         />
 
-        {/* Top Header */}
-        <div className="relative flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-lg shadow-black/15">
-              <BrandLogo width={44} height={44} priority />
-            </div>
-            <div className="leading-tight">
-              <p className="text-xl font-extrabold tracking-tight"><BrandName /></p>
-              <p className={`text-xs font-bold ${theme.tagColor}`}>
-                <BrandOrganization /> Learning Portal
-              </p>
-            </div>
+        <Link href="/" className="relative flex items-center gap-3 self-start">
+          <span className="grid h-11 w-11 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-lg shadow-black/20">
+            <BrandLogo width={40} height={40} priority />
+          </span>
+          <span className="leading-tight">
+            <span className="block text-lg font-bold tracking-tight">
+              <BrandName />
+            </span>
+            <span className="block text-xs font-medium text-white/65">
+              <BrandOrganization /> Learning Portal
+            </span>
+          </span>
+        </Link>
+
+        <div className="relative max-w-lg">
+          {/* aisle sign */}
+          <div className="inline-flex items-stretch overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/20 backdrop-blur-sm">
+            <span className="flex flex-col justify-center bg-white px-3.5 text-center text-[color:var(--accent)]">
+              <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] opacity-70">
+                Aisle
+              </span>
+              <span className="text-xl font-bold leading-none">{theme.aisle}</span>
+            </span>
+            <span className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold">
+              <Icon className="h-4 w-4" />
+              {theme.portalName}
+            </span>
           </div>
 
+          <p className={`mt-8 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-white/60 ${short}:mt-5`}>
+            {theme.eyebrow}
+          </p>
+          <h1 className={`mt-3 text-4xl font-bold leading-[1.1] tracking-tight xl:text-[2.75rem] ${short}:text-[2rem]`}>
+            {theme.headline}
+          </h1>
+
+          <ul className={`mt-8 space-y-3 ${short}:mt-5 ${short}:space-y-2`}>
+            {theme.points.map((point) => (
+              <li key={point} className="flex items-center gap-3 text-[15px] text-white/85">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/15">
+                  <Check className="h-3 w-3" />
+                </span>
+                {point}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="relative flex items-center justify-between gap-4 border-t border-white/15 pt-5 text-xs font-medium text-white/65">
+          <span className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-white/80" />
+            {theme.footnote}
+          </span>
+          <span>
+            © {new Date().getFullYear()} <BrandName />
+          </span>
+        </div>
+      </aside>
+
+      {/* RIGHT: sign-in */}
+      <section className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        <header className={`flex items-center justify-between px-5 py-5 sm:px-8 ${short}:py-3`}>
+          <Link href="/" className="flex items-center gap-2.5 lg:invisible">
+            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1">
+              <BrandLogo width={32} height={32} />
+            </span>
+            <span className="text-base font-bold tracking-tight">
+              <BrandName />
+            </span>
+          </Link>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-[#0F1F38]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Home
           </Link>
-        </div>
+        </header>
 
-        {/* Center Hero Copy (Single clean focal block, no duplicate logo) */}
-        <div className="relative my-auto max-w-xl py-4">
-          <p
-            className={`inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[.16em] ${theme.tagColor}`}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {theme.tagText}
-          </p>
+        <div className="flex flex-1 items-center justify-center px-5 sm:px-8">
+          <div className="w-full max-w-[400px]">
+            {/* role switcher */}
+            <nav
+              aria-label="Choose portal"
+              className="grid grid-cols-4 gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm"
+            >
+              {roleTabs.map((tab) => {
+                const active = tab.role === role;
+                return (
+                  <Link
+                    key={tab.role}
+                    href={tab.url}
+                    aria-current={active ? "page" : undefined}
+                    className={`rounded-full py-2 text-center text-[13px] font-semibold transition ${
+                      active
+                        ? "bg-[color:var(--accent)] text-white shadow-sm"
+                        : "text-slate-500 hover:bg-slate-50 hover:text-[#0F1F38]"
+                    }`}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              })}
+            </nav>
 
-          <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-[46px]">
-            {theme.headline}
-          </h1>
+            <div className={`mt-9 ${short}:mt-6`}>
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[color:var(--accent-soft)] text-[color:var(--accent)] lg:hidden">
+                <Icon className="h-5 w-5" />
+              </span>
+              <h2 className="mt-4 text-[1.65rem] font-bold leading-tight tracking-tight lg:mt-0">
+                {theme.title}
+              </h2>
+              <p className="mt-1.5 text-sm leading-6 text-slate-500">{theme.subtitle}</p>
+            </div>
 
-          <p className="mt-4 max-w-lg text-sm leading-6 text-white/85 xl:text-base xl:leading-7">
-            {theme.subtitle}
-          </p>
+            <div className={`mt-7 ${short}:mt-5`}>
+              <LoginForm expectedRole={role} />
+            </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/12 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-md">
-              <BadgeIcon className="h-4 w-4" />
-              {theme.badgeLabel} Active
-            </span>
+            {(role === "teacher" || role === "parent") && (
+              <p className="mt-6 rounded-xl border border-dashed border-slate-300 px-4 py-3 text-center text-xs leading-5 text-slate-500">
+                Students don’t sign in here. They use the mobile app with their classroom QR card.
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Bottom Security / Privacy Pill */}
-        <div className="relative flex items-center justify-between gap-4 border-t border-white/10 pt-5 text-xs font-semibold text-white/75">
-          <span className="flex items-center gap-2">
-            <ShieldCheck className={`h-4 w-4 ${theme.securityColor}`} />
-            {theme.securityText}
-          </span>
-          <span className="text-white/50">© <BrandName /></span>
-        </div>
-      </section>
-
-      {/* 2. RIGHT SIGN-IN PANEL (Zero-scroll centered card) */}
-      <section className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-5 py-6 sm:px-8 lg:min-h-0 lg:h-screen lg:px-10">
-        <div className="w-full max-w-[440px]">
-          {/* Mobile Top Header */}
-          <div className="mb-5 lg:hidden">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-10 w-10 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1">
-                  <BrandLogo width={36} height={36} />
-                </div>
-                <div className="leading-tight">
-                  <p className="text-lg font-extrabold tracking-tight text-navy"><BrandName /></p>
-                  <p className="text-[11px] font-bold text-muted">{theme.badgeLabel}</p>
-                </div>
-              </div>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700"
-              >
-                <ArrowLeft className="h-3 w-3" />
-                Home
-              </Link>
-            </div>
-          </div>
-
-          {/* Main Login Card */}
-          <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_18px_48px_rgba(15,31,56,.07)] sm:p-7">
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${theme.badgePillClass}`}
-              >
-                <BadgeIcon className="h-3.5 w-3.5" />
-                {theme.badgeLabel}
-              </span>
-              <span className="text-[11px] font-semibold text-slate-400">
-                Single-Role Portal
-              </span>
-            </div>
-
-            <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-[#0F1F38]">
-              {theme.cardTitle}
-            </h2>
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              {theme.cardSubtitle}
-            </p>
-
-            <div className="mt-5">
-              <LoginForm
-                expectedRole={role}
-                buttonClassName={theme.buttonClass}
-              />
-            </div>
-
-            {/* Portal Switcher */}
-            <div className="mt-5 border-t border-slate-100 pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-slate-500">
-                  Switch portal:
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {otherRoles.map((r) => (
-                    <Link
-                      key={r.role}
-                      href={r.url}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-                    >
-                      {r.label}
-                      <ArrowUpRight className="h-3 w-3 text-slate-400" />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Compact Single-Line Footer */}
-          <footer className="mt-4 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-[11px] font-semibold text-slate-400">
-            {publicLinks.map(([label, href]) => (
-              <Link
-                key={href}
-                href={href}
-                className="transition hover:text-brand hover:underline"
-              >
-                {label}
-              </Link>
-            ))}
-          </footer>
-        </div>
+        <footer className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-5 py-5 text-xs text-slate-400 ${short}:py-3`}>
+          {publicLinks.map(([label, href]) => (
+            <Link key={href} href={href} className="transition hover:text-[#0F1F38]">
+              {label}
+            </Link>
+          ))}
+        </footer>
       </section>
     </main>
   );
 }
-

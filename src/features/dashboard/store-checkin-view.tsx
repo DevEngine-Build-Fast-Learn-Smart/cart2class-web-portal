@@ -2,13 +2,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MapPin, QrCode } from "lucide-react";
 import { QrExportButton } from "@/components/shared/code-export";
 import { Badge } from "@/components/ui/badge";
+import { getMyStoreIds, storeIdFilter } from "@/lib/permissions/store-scope";
 
 export async function StoreCheckinView({ supabase }: { supabase: SupabaseClient }) {
+  const myStoreIds = storeIdFilter(await getMyStoreIds(supabase));
   const [{ data: stores }, { data: activeCodes }] = await Promise.all([
-    supabase.from("stores").select("id,name,address,is_active").eq("is_active", true).order("name"),
+    supabase.from("stores").select("id,name,address,is_active").in("id", myStoreIds).eq("is_active", true).order("name"),
     supabase
       .from("store_checkin_codes")
       .select("id,store_id,is_active,expires_at,created_at")
+      .in("store_id", myStoreIds)
       .eq("is_active", true)
       .is("revoked_at", null)
       .order("created_at", { ascending: false }),

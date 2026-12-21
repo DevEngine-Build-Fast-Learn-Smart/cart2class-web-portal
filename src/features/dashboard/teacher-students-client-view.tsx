@@ -37,13 +37,21 @@ function StudentFormFields({
   classes,
   student,
   onCancel,
+  onSaved,
 }: {
   classes: TeacherClassroom[];
   student?: TeacherStudent;
   onCancel: () => void;
+  onSaved: () => void;
 }) {
   return (
-    <form action={saveTeacherStudent} className="grid gap-3 sm:grid-cols-2">
+    <form
+      action={async (fd) => {
+        await saveTeacherStudent(fd);
+        onSaved();
+      }}
+      className="grid gap-3 sm:grid-cols-2"
+    >
       <input type="hidden" name="studentId" value={student?.id ?? ""} />
       <label className="text-xs font-semibold text-slate-700">
         First Name
@@ -185,7 +193,11 @@ export function TeacherStudentsClientView({
               <X className="h-4 w-4" />
             </button>
           </div>
-          <StudentFormFields classes={classrooms} onCancel={() => setShowAddForm(false)} />
+          <StudentFormFields
+            classes={classrooms}
+            onCancel={() => setShowAddForm(false)}
+            onSaved={() => setShowAddForm(false)}
+          />
         </div>
       )}
 
@@ -375,6 +387,7 @@ export function TeacherStudentsClientView({
               classes={classrooms}
               student={editingStudent}
               onCancel={() => setEditingStudent(null)}
+              onSaved={() => setEditingStudent(null)}
             />
           </div>
         </div>

@@ -2,8 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole, requireAnyRole } from "@/lib/permissions/access";
+import { getMyStoreIds } from "@/lib/permissions/store-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { processImageUpload } from "@/lib/storage/upload";
+import {
+  createPortalNotifications,
+  getActiveAdminUserIds,
+  getStudentParentIds,
+} from "@/lib/notifications/portal-events";
 
 const refresh = (...paths: string[]) => paths.forEach((path) => revalidatePath(path));
 
@@ -31,6 +37,24 @@ export async function submitMission(formData: FormData) {
   if (error) {
     return { error: error.message };
   }
+
+  // Notify all active admins that a teacher submitted a mission for review
+  const { data: submittedMission } = await adminClient
+    .from("missions")
+    .select("title")
+    .eq("id", missionId)
+    .maybeSingle();
+  const adminIds = await getActiveAdminUserIds(access.profile.id);
+  await createPortalNotifications({
+    recipientIds: adminIds,
+    type: "mission_submitted",
+    title: "Mission Submitted for Review",
+    body: `${access.profile.display_name} submitted "${submittedMission?.title || "a mission"}" for approval.`,
+    senderName: access.profile.display_name,
+    senderRole: "teacher",
+    targetLabel: "Review Queue",
+    payload: { mission_id: missionId },
+  });
 
   const userRole = access.memberships.some((m) => m.role === "admin") ? "admin" : "teacher";
 
@@ -96,6 +120,32 @@ export async function reviewMission(formData: FormData) {
     }).eq("id", missionId);
   }
 
+  // Notify the mission creator teacher about the admin's decision
+  const { data: reviewedMission } = await adminClient
+    .from("missions")
+    .select("title,creator_user_id")
+    .eq("id", missionId)
+    .maybeSingle();
+  if (reviewedMission?.creator_user_id) {
+    const decisionTitle =
+      decision === "approved"
+        ? "Mission Approved & Published"
+        : decision === "rejected"
+          ? "Mission Rejected"
+          : "Changes Requested on Mission";
+    const feedbackSuffix = feedback ? ` Feedback: ${feedback}` : "";
+    await createPortalNotifications({
+      recipientIds: [reviewedMission.creator_user_id],
+      type: `mission_${decision}`,
+      title: decisionTitle,
+      body: `Admin ${access.profile.display_name} reviewed "${reviewedMission.title}".${feedbackSuffix}`,
+      senderName: access.profile.display_name,
+      senderRole: "admin",
+      targetLabel: "Mission Review",
+      payload: { mission_id: missionId, decision },
+    });
+  }
+
   const reviewerRole = access.memberships.some((m) => m.role === "admin") ? "admin" : "teacher";
 
   refresh(
@@ -115,8 +165,27 @@ export async function reviewMissionFormAction(formData: FormData): Promise<void>
 
 export async function publishMission(formData: FormData) {
   const access = await requireRole("admin"); if (access.unavailable || !access.supabase) return;
-  await access.supabase.rpc("publish_mission", { p_mission_id: String(formData.get("missionId") ?? "") });
-  refresh("/admin/missions", "/teacher/missions");
+  const missionId = String(formData.get("missionId") ?? "");
+  await access.supabase.rpc("publish_mission", { p_mission_id: missionId });
+  const adminClient = createAdminClient();
+  const { data: pubMission } = await adminClient
+    .from("missions")
+    .select("title,creator_user_id")
+    .eq("id", missionId)
+    .maybeSingle();
+  if (pubMission?.creator_user_id) {
+    await createPortalNotifications({
+      recipientIds: [pubMission.creator_user_id],
+      type: "mission_published",
+      title: "Mission Published!",
+      body: `Admin ${access.profile.display_name} published "${pubMission.title}". Students can play it now.`,
+      senderName: access.profile.display_name,
+      senderRole: "admin",
+      targetLabel: "Mission Library",
+      payload: { mission_id: missionId },
+    });
+  }
+  refresh("/admin/missions", "/teacher/missions", "/teacher/library");
 }
 
 export async function reviewRecording(formData: FormData) {
@@ -128,6 +197,34 @@ export async function reviewRecording(formData: FormData) {
     p_feedback: String(formData.get("feedback") ?? ""),
     p_request_another: requestAnother
   });
+
+  // Notify the specific child's linked parent(s)
+  const recordingId = String(formData.get("recordingId") ?? "");
+  const feedbackText = String(formData.get("feedback") ?? "").trim();
+  const adminClient = createAdminClient();
+  const { data: recRow } = await adminClient
+    .from("reading_recordings")
+    .select("student_id,students(first_name,last_initial)")
+    .eq("id", recordingId)
+    .maybeSingle();
+  if (recRow?.student_id) {
+    const stuObj = Array.isArray(recRow.students) ? recRow.students[0] : recRow.students;
+    const stuName = stuObj ? `${stuObj.first_name} ${stuObj.last_initial ?? ""}`.trim() : "Your child";
+    const parentIds = await getStudentParentIds(recRow.student_id);
+    await createPortalNotifications({
+      recipientIds: parentIds,
+      type: requestAnother ? "recording_retry" : "recording_approved",
+      title: requestAnother ? "Reading Retry Requested" : "Reading Recording Approved",
+      body: requestAnother
+        ? `${access.profile.display_name} asked ${stuName} to re-read their passage.${feedbackText ? ` Note: ${feedbackText}` : ""}`
+        : `${access.profile.display_name} approved ${stuName}'s reading recording! You can listen to it now.`,
+      senderName: access.profile.display_name,
+      senderRole: "teacher",
+      targetLabel: stuName,
+      payload: { recording_id: recordingId, student_id: recRow.student_id },
+    });
+  }
+
   refresh("/teacher/recordings", "/teacher/leaderboard", "/teacher/classes", "/parent/recordings", "/parent/children", "/parent/leaderboard", "/admin/leaderboard", "/teacher");
 }
 
@@ -158,7 +255,10 @@ export async function updateStoreProfile(formData: FormData) {
     p_representative_name: String(formData.get("representativeName") ?? "")
   });
 
-  if (storeId && imgRes.url !== undefined) {
+  // The logo write uses the service client, so confirm this manager really
+  // belongs to the branch first (a forged storeId must not touch other stores).
+  const myStoreIds = await getMyStoreIds(access.supabase);
+  if (storeId && imgRes.url !== undefined && myStoreIds.includes(storeId)) {
     const adminClient = createAdminClient();
     try {
       await adminClient.from("stores").update({
@@ -215,7 +315,7 @@ export async function saveStoreProduct(formData: FormData) {
     p_image_path: resolvedImagePath,
     p_is_available: formData.get("isAvailable") === "on"
   });
-  refresh("/store/products", "/store/barcodes");
+  refresh("/store/products");
 }
 
 export async function archiveStoreProduct(formData: FormData) {

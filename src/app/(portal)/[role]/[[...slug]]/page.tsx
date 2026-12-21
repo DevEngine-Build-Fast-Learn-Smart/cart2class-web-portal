@@ -22,6 +22,7 @@ import { TeacherStudentManageView } from "@/features/dashboard/teacher-student-m
 import { TeacherClassesView } from "@/features/dashboard/teacher-classes-view";
 import { ParentPortalView } from "@/features/dashboard/parent-portal-view";
 import { MissionBuilderView } from "@/features/missions/mission-builder-view";
+import { getStoreCatalog } from "@/features/missions/store-catalog";
 import { MissionBuilderStartView } from "@/features/missions/mission-builder-start-view";
 import { MissionLibraryView } from "@/features/missions/mission-library-view";
 import { QrBarcodeManagementView } from "@/features/dashboard/qr-barcode-management-view";
@@ -195,6 +196,10 @@ export default async function PortalPage({
     (role === "admin" || role === "teacher" || role === "store")
   ) {
     content = <AssetLibraryView role={role} />;
+  } else if (currentSlug === "barcodes" && role !== "admin" && role !== "teacher") {
+    // Mission QR codes and the barcode registry are for admins and teachers only.
+    // Store managers manage their own product barcodes from the Products page.
+    redirect(`/${role}${role === "store" ? "/products" : ""}` as never);
   } else if (currentSlug === "barcodes") {
     let scopedClassIds: string[] | null = null;
     let scopedStoreIds: string[] | null = null;
@@ -982,6 +987,7 @@ export default async function PortalPage({
         <main className="page-shell">
           <MissionBuilderView
             mission={mission}
+            storeCatalog={await getStoreCatalog(mission.store_id)}
             stages={stages}
             questionsByStage={questionsByStage}
             products={products ?? []}
@@ -1378,6 +1384,7 @@ export default async function PortalPage({
         <main className="page-shell">
           <MissionBuilderView
             mission={mission}
+            storeCatalog={await getStoreCatalog(mission.store_id)}
             stages={stages}
             questionsByStage={questionsByStage}
             products={products ?? []}

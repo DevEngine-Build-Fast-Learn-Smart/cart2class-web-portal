@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { StoreOperationsClientView } from "./store-operations-client-view";
+import { getMyStoreIds, storeIdFilter } from "@/lib/permissions/store-scope";
 
 export async function StoreOperationsView({
   slug,
@@ -23,10 +24,12 @@ export async function StoreOperationsView({
   }
 
   if (slug === "rewards") {
+    const myStoreIds = storeIdFilter(await getMyStoreIds(supabase));
     const [{ data: rewards, error }, { data: preparations }] = await Promise.all([
       supabase
         .from("reward_goals")
         .select("id,title,description,current_stars,target_stars,status,ready_at,picked_up_at")
+        .in("store_id", myStoreIds)
         .order("created_at", { ascending: false }),
       supabase
         .from("reward_preparations")
@@ -62,15 +65,18 @@ export async function StoreOperationsView({
     return <StoreOperationsClientView slug="settings" profileName={profileName} />;
   }
 
+  const myStoreIds = storeIdFilter(await getMyStoreIds(supabase));
   let { data: stores } = await supabase
     .from("stores")
     .select("id,name,contact_email,address,business_hours,representative_name,logo_url,is_active")
+    .in("id", myStoreIds)
     .eq("is_active", true)
     .order("name");
   if (!stores) {
     const { data: fb } = await supabase
       .from("stores")
       .select("id,name,contact_email,address,business_hours,representative_name,is_active")
+      .in("id", myStoreIds)
       .eq("is_active", true)
       .order("name");
     stores = fb as any;

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToastAlert, ConfirmDeleteModal } from "@/components/ui/dialog-alert";
+import { compressImage } from "@/lib/utils/image-compression";
 
 type LibraryAsset = {
   id: string;
@@ -229,8 +230,9 @@ export function AssetLibraryView({
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                onChange={(e) => {
-                  const f = e.target.files?.[0] || null;
+                onChange={async (e) => {
+                  const picked = e.target.files?.[0] || null;
+                  const f = picked ? await compressImage(picked) : null;
                   setFile(f);
                   setPreview(f ? URL.createObjectURL(f) : null);
                 }}

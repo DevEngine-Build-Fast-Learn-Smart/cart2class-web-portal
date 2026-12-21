@@ -135,6 +135,15 @@ export interface PortalSettings {
   appActiveMusicId: string;
   appCustomMusicTracks: CustomMusicTrack[];
   appAllowUserAudioSwitch: boolean;
+
+  // App Marketing & Store Download Links (Public Landing Page)
+  appMarketingEnabled: boolean;
+  appMarketingHeading: string;
+  appMarketingSubtitle: string;
+  appStoreUrl: string;
+  playStoreUrl: string;
+  appUnpublishedTitle: string;
+  appUnpublishedMessage: string;
 }
 
 export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
@@ -178,6 +187,16 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
   appActiveMusicId: "garden",
   appCustomMusicTracks: [],
   appAllowUserAudioSwitch: true,
+
+  appMarketingEnabled: true,
+  appMarketingHeading: "Get the Cart2Class Mobile App",
+  appMarketingSubtitle:
+    "Scan grocery barcodes, practice phonics and reading aloud, and earn classroom stars on iOS and Android.",
+  appStoreUrl: "",
+  playStoreUrl: "",
+  appUnpublishedTitle: "Coming Soon to Mobile",
+  appUnpublishedMessage:
+    "The Cart2Class mobile app is currently finishing final store review and will be available for download shortly. Thank you for your patience — please check back soon or contact your school administrator for early access.",
 };
 
 export function mergePortalSettings(

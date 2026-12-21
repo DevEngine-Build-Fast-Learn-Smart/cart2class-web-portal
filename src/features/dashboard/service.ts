@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Activity, Metric, Role } from "@/types/domain";
+import { getMyStoreIds, storeIdFilter } from "@/lib/permissions/store-scope";
 
 export type DashboardContext = {
   metrics: Metric[];
@@ -264,6 +265,7 @@ export async function getDashboardData(
   }
 
   // role === "store"
+  const myStoreIds = storeIdFilter(await getMyStoreIds(client));
   const [
     notices,
     assignmentsRes,
@@ -279,25 +281,41 @@ export async function getDashboardData(
     client
       .from("stores")
       .select("id,name,address,representative_name,business_hours,contact_email")
-      .limit(1)
-      .single(),
+      .in("id", myStoreIds)
+      .order("name"),
     client
       .from("reward_goals")
       .select("id,title,current_stars,target_stars,status,classes:class_id(name)")
-      .limit(3),
+      .in("store_id", myStoreIds)
+      .eq("status", "active")
+      .limit(4),
   ]);
 
-  const store = (storeRowsRes.data?.[0] ?? {
-    mission_participation: 0,
-    participating_classes: 0,
-    active_goals: 0,
-    ready_rewards: 0,
-  }) as {
-    mission_participation: number;
-    participating_classes: number;
-    active_goals: number;
-    ready_rewards: number;
+  // my_store_dashboard returns one row per branch the user manages: sum them
+  // so multi-branch owners see totals across all of their stores.
+  const storeRows = (storeRowsRes.data ?? []) as {
+    mission_participation: number | string | null;
+    participating_classes: number | string | null;
+    active_goals: number | string | null;
+    ready_rewards: number | string | null;
+  }[];
+  const sum = (key: keyof (typeof storeRows)[number]) =>
+    storeRows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+  const store = {
+    mission_participation: sum("mission_participation"),
+    participating_classes: sum("participating_classes"),
+    active_goals: sum("active_goals"),
+    ready_rewards: sum("ready_rewards"),
   };
+  const myStores = (storeInfoRes.data ?? []) as {
+    id: string;
+    name: string;
+    address: string | null;
+    representative_name: string | null;
+    business_hours: string | null;
+    contact_email: string | null;
+  }[];
+  const branchNote = myStores.length > 1 ? ` · ${myStores.length} branches` : "";
 
   const activities = ((storeActivityRes.data ?? []) as {
     title: string;
@@ -315,9 +333,9 @@ export async function getDashboardData(
 
   return {
     metrics: [
-      { label: "Learner Scans", value: store.mission_participation || 12, detail: "Storefront visits", tone: "teal" },
-      { label: "Partner Classes", value: store.participating_classes || 2, detail: "Oak Grove Elementary", tone: "blue" },
-      { label: "Active Goals", value: store.active_goals || 1, detail: "Class rewards sponsored", tone: "purple" },
+      { label: "Learner Scans", value: store.mission_participation, detail: `Storefront visits${branchNote}`, tone: "teal" },
+      { label: "Partner Classes", value: store.participating_classes, detail: "Classes that visited", tone: "blue" },
+      { label: "Active Goals", value: store.active_goals, detail: "Class rewards sponsored", tone: "purple" },
       { label: "Rewards Ready", value: store.ready_rewards, detail: "Awaiting teacher pickup", tone: "amber" },
     ],
     activities,
@@ -330,7 +348,8 @@ export async function getDashboardData(
     ],
     notices: notices.data ?? [],
     extraData: {
-      storeInfo: storeInfoRes.data,
+      storeInfo: myStores[0] ?? null,
+      myStores,
       sponsoredGoals: sponsoredGoalsRes.data ?? [],
     },
   };

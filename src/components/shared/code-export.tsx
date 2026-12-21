@@ -578,13 +578,16 @@ export function BarcodeExportButton({
   label,
   subtitle,
   symbology = "CODE128",
-  compact = false
+  compact = false,
+  inline = false
 }: {
   value: string;
   label: string;
   subtitle: string;
   symbology?: "CODE128" | "EAN13" | "UPC";
   compact?: boolean;
+  /** Slim single-row layout for tables: thumbnail, code and icon actions. */
+  inline?: boolean;
 }) {
   const [image, setImage] = useState<string | null>(null);
   const code: IssuedCode = { payload: value, label, subtitle, expiresAt: null, reference: `${symbology}: ${value}` };
@@ -608,6 +611,14 @@ export function BarcodeExportButton({
   }, [value, symbology]);
 
   if (!image) {
+    if (inline) {
+      return (
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Preparing barcode
+        </div>
+      );
+    }
     return (
       <Button variant="secondary" className="h-8 px-2 text-xs" disabled>
         <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />Preparing barcode
@@ -616,6 +627,52 @@ export function BarcodeExportButton({
   }
 
   const filename = safeName(label);
+
+  if (inline) {
+    const iconBtn =
+      "grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-[#0F1F38]";
+    return (
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1">
+          <img src={image} alt={`Barcode ${value}`} className="h-9 w-24 object-contain" />
+        </div>
+        <div className="min-w-0">
+          <code className="block truncate font-mono text-xs font-semibold tracking-wide text-[#0F1F38]">
+            {value}
+          </code>
+          <div className="mt-1.5 flex items-center gap-1">
+            <button
+              type="button"
+              className={iconBtn}
+              title="Download PNG"
+              aria-label="Download barcode as PNG"
+              onClick={() => download(image, `${filename}.png`)}
+            >
+              <Download className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              className={`${iconBtn} hover:!text-rose-600`}
+              title="Download PDF"
+              aria-label="Download barcode as PDF"
+              onClick={async () => (await createPdf(image, code, "Barcode")).save(`${filename}.pdf`)}
+            >
+              <FileText className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              className={iconBtn}
+              title="Print barcode"
+              aria-label="Print barcode"
+              onClick={() => printImage(image, code, "Barcode")}
+            >
+              <Printer className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">

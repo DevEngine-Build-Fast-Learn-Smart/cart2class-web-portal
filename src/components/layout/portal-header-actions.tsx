@@ -23,11 +23,13 @@ import {
   ClipboardCheck,
   LibraryBig,
   type LucideIcon,
+  Trophy,
 } from "lucide-react";
 import { roleAccents, roleLabels } from "@/lib/constants/roles";
 import type { Profile, Role } from "@/types/domain";
 import { Button } from "@/components/ui/button";
 import { updateMyProfile } from "@/features/authentication/profile-actions";
+import { compressImage } from "@/lib/utils/image-compression";
 
 type QuickActionItem = {
   label: string;
@@ -67,7 +69,7 @@ const quickActions: Record<Role, QuickActionItem[]> = {
   store: [
     { label: "Check-in QR", href: "/store/check-in", icon: QrCode, primary: true },
     { label: "Products", href: "/store/products", icon: LibraryBig },
-    { label: "Store QR", href: "/store/barcodes", icon: Plus },
+    { label: "Rewards", href: "/store/rewards", icon: Trophy },
   ],
 };
 
@@ -217,10 +219,11 @@ export function PortalHeaderActions({
     .join("")
     .slice(0, 2);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    const file = await compressImage(picked, { maxDimension: 512 });
 
     if (file.size > 5 * 1024 * 1024) {
       setFileError(

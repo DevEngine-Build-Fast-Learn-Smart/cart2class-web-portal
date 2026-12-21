@@ -124,7 +124,19 @@ export async function missionPayload(supabase: SupabaseClient, assignment: Assig
       optionImages: config.optionImages ?? {}
     };
   });
-  const math = forStage(mathStage.id).map((question) => ({ id: question.id, prompt: question.prompt_text, kind: question.question_kind }));
+  const math = forStage(mathStage.id).map((question) => {
+    const config = (question.answer_config ?? {}) as { correct?: string; options?: string[]; optionImages?: Record<string, string> };
+    return {
+      id: question.id,
+      prompt: question.prompt_text,
+      spoken: question.spoken_prompt ?? question.prompt_text,
+      kind: question.question_kind,
+      hint: question.hint_text ?? null,
+      correct: config.correct ?? null,
+      options: Array.isArray(config.options) ? config.options : [],
+      optionImages: config.optionImages ?? {},
+    };
+  });
   const passageText = fluency.passage_text || mission.passage;
   if (!sounds.length || !math.length || !passageText) throw new StudentMissionError("This mission is missing required learning content.", 409);
   return {

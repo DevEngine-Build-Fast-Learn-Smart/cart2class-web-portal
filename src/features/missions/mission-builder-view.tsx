@@ -7,6 +7,8 @@ import {
   Volume2,
   VolumeX,
   ShoppingBag,
+  Store,
+  Plus,
   BookOpen,
   Calculator,
   Trash2,
@@ -69,8 +71,52 @@ import {
   deleteMissionAsset
 } from "@/features/dashboard/mission-builder-actions";
 import { submitMission, reviewMission } from "@/features/dashboard/workflow-actions";
+import { compressImage, replaceInputFile } from "@/lib/utils/image-compression";
+import type { StoreCatalogItem } from "./store-catalog";
 
 type Row = Record<string, any>;
+
+const MATH_KIND_LABELS: Record<string, string> = {
+  priceMore: "Costs more",
+  priceLess: "Costs less",
+  weightCompare: "Weight",
+  counting: "Counting",
+  totalCost: "Total cost",
+};
+
+// Example text for each math question type, so teachers know what to type.
+const MATH_KIND_COPY: Record<string, { prompt: string; hint: string; choices: string[]; help: string }> = {
+  priceMore: {
+    prompt: "e.g. Which costs more?",
+    hint: "e.g. Compare the price tags.",
+    choices: ["e.g. $1.00", "e.g. $2.00", "e.g. $3.00", "e.g. $4.00"],
+    help: "Type each price (numbers are fine, e.g. $2.00). Add a product photo if you like (optional).",
+  },
+  priceLess: {
+    prompt: "e.g. Which costs less?",
+    hint: "e.g. Find the smaller price.",
+    choices: ["e.g. $1.00", "e.g. $2.00", "e.g. $3.00", "e.g. $4.00"],
+    help: "Type each price (numbers are fine, e.g. $1.00). Add a product photo if you like (optional).",
+  },
+  weightCompare: {
+    prompt: "e.g. Which is heavier?",
+    hint: "e.g. Look at the weight on the label.",
+    choices: ["e.g. 500 g", "e.g. 1 kg", "e.g. 250 g", "e.g. 2 kg"],
+    help: "Type each weight or item name. A photo is optional.",
+  },
+  counting: {
+    prompt: "e.g. How many apples are in the basket?",
+    hint: "e.g. Point and count each one.",
+    choices: ["e.g. 3", "e.g. 5", "e.g. 4", "e.g. 6"],
+    help: "Type each number. A photo is optional.",
+  },
+  totalCost: {
+    prompt: "e.g. An apple is $1 and a banana is $2. How much for both?",
+    hint: "e.g. Add the two prices together.",
+    choices: ["e.g. $3.00", "e.g. $2.00", "e.g. $4.00", "e.g. $1.00"],
+    help: "Type each total (e.g. $3.00). A photo is optional.",
+  },
+};
 
 export function MissionBuilderView({
   mission,
@@ -84,8 +130,10 @@ export function MissionBuilderView({
   students = [],
   studentAssignments = [],
   reviews = [],
-  role = "teacher"
+  role = "teacher",
+  storeCatalog = []
 }: {
+  storeCatalog?: StoreCatalogItem[];
   mission: Row;
   stages: Row[];
   questionsByStage: Record<string, Row[]>;
@@ -106,11 +154,24 @@ export function MissionBuilderView({
   const [previewStage, setPreviewStage] = useState<number>(0);
   const [selectedProduct, setSelectedProduct] = useState<Row | null>(null);
   const [selectedQuestion, setSelectedQuestion] = useState<Row | null>(null);
+  const [s1FormKey, setS1FormKey] = useState(0);
+  const [s4FormKey, setS4FormKey] = useState(0);
+  const [showProdLibrary, setShowProdLibrary] = useState(false);
+  const [sharedProdAssets, setSharedProdAssets] = useState<{ id: string; url: string; label: string }[]>([]);
+  const [loadingProdAssets, setLoadingProdAssets] = useState(false);
+  const [productImageUrl, setProductImageUrl] = useState("");
 
   const [productList, setProductList] = useState<Row[]>(products);
+  useEffect(() => {
+    setS4Kind(selectedQuestion?.question_kind || "priceMore");
+  }, [selectedQuestion]);
   const [productImagePreview, setProductImagePreview] = useState<string | null>(null);
   const [stage2Toast, setStage2Toast] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isSubmittingProduct, setIsSubmittingProduct] = useState(false);
+  const [showManualProduct, setShowManualProduct] = useState(false);
+  const [s4Kind, setS4Kind] = useState<string>("priceMore");
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [addingListingId, setAddingListingId] = useState<string | null>(null);
 
   // Interactive Student Preview State
   const [soundQIndex, setSoundQIndex] = useState(0);
@@ -422,7 +483,7 @@ export function MissionBuilderView({
           </Link>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-base font-black text-navy">{mission.title}</h1>
+              <h1 className="truncate text-lg font-bold tracking-tight text-[#0F1F38]">{mission.title}</h1>
               <Badge
                 tone={
                   mission.status === "published"
@@ -761,7 +822,20 @@ export function MissionBuilderView({
       {/* STAGE 1: SOUNDS */}
       {activeTab === "stage1" && (
         <div className="space-y-4">
-          <form action={async (fd) => { await saveStage1Question(fd); }} className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
+          <form
+            key={`s1-form-${selectedQuestion?.id || "new"}-${s1FormKey}`}
+            action={async (fd) => {
+              const res = await saveStage1Question(fd);
+              if (res && "error" in res && res.error) {
+                alert(res.error);
+                return;
+              }
+              setSelectedQuestion(null);
+              setS1FormKey((k) => k + 1);
+              router.refresh();
+            }}
+            className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3"
+          >
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <h4 className="text-sm font-bold text-[#0F1F38]">
                 {selectedQuestion ? "Edit Sound Question" : "Add Sound Question"}
@@ -818,6 +892,7 @@ export function MissionBuilderView({
               <div className="md:col-span-3">
                 <OptionPictureManager
                   key={`s1-${selectedQuestion?.id || "new"}`}
+                  helpText="Type each answer word. A photo is optional, but pictures help early readers."
                   initialOptions={selectedQuestion?.answer_config?.options || ["", "", "", ""]}
                   initialOptionImages={selectedQuestion?.answer_config?.optionImages || {}}
                   initialCorrect={selectedQuestion?.answer_config?.correct || ""}
@@ -876,6 +951,130 @@ export function MissionBuilderView({
             </div>
           )}
 
+          {/* Pick from the mission store's live catalog */}
+          {(() => {
+            const storeLabel = stores.find((st) => st.id === mission.store_id)?.name || "partner store";
+            const addedBarcodes = new Set(productList.map((p) => String(p.barcode ?? "").trim()));
+            const q = catalogQuery.trim().toLowerCase();
+            const items = storeCatalog.filter(
+              (it) => !q || it.name.toLowerCase().includes(q) || it.barcode.toLowerCase().includes(q) || (it.category ?? "").toLowerCase().includes(q)
+            );
+            const addFromCatalog = async (it: StoreCatalogItem) => {
+              setAddingListingId(it.listingId);
+              setStage2Toast(null);
+              try {
+                const fd = new FormData();
+                fd.set("missionId", String(mission.id));
+                fd.set("name", it.name);
+                fd.set("barcode", it.barcode);
+                fd.set("price", String(it.price ?? 1));
+                const grams = parseInt(String(it.weightText ?? "").replace(/[^0-9]/g, ""), 10);
+                fd.set("weightGrams", String(Number.isFinite(grams) && grams > 0 ? grams : 100));
+                fd.set("packageSize", it.packageSize || "1 each");
+                fd.set("instructions", `Find the ${it.name.toLowerCase()} and scan its barcode.`);
+                if (it.imagePath) fd.set("imageAsset", it.imagePath);
+                const res = await saveStage2Product(fd);
+                if (res?.error) {
+                  setStage2Toast({ type: "error", message: res.error });
+                } else {
+                  if (res?.product) setProductList((prev) => [...prev, res.product]);
+                  setStage2Toast({ type: "success", message: `${it.name} added from ${storeLabel}.` });
+                  router.refresh();
+                }
+              } catch (err: any) {
+                setStage2Toast({ type: "error", message: err?.message || "Failed to add product." });
+              } finally {
+                setAddingListingId(null);
+              }
+            };
+            return (
+              <div className="rounded-xl border border-slate-200/90 bg-white shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                  <div className="min-w-0">
+                    <h4 className="flex items-center gap-1.5 text-sm font-semibold text-[#0F1F38]">
+                      <Store className="h-4 w-4 text-emerald-600" />
+                      Pick from {storeLabel}
+                    </h4>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Products this store has on its shelves. One click adds name, barcode, price and photo.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {storeCatalog.length > 0 && (
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                          value={catalogQuery}
+                          onChange={(e) => setCatalogQuery(e.target.value)}
+                          placeholder="Search catalog…"
+                          className="h-8 w-44 rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs focus:border-blue-600 focus:outline-none"
+                        />
+                      </div>
+                    )}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setShowManualProduct((v) => !v)}
+                      className="h-8 rounded-lg border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Plus className="mr-1 h-3.5 w-3.5" />
+                      {showManualProduct || selectedProduct ? "Hide custom form" : "Custom product"}
+                    </Button>
+                  </div>
+                </div>
+                {storeCatalog.length === 0 ? (
+                  <p className="px-4 py-4 text-xs text-slate-500">
+                    {storeLabel} hasn&apos;t added products yet. Use <span className="font-semibold">Custom product</span> to add one by hand. Items the store adds on its Products page will appear here automatically.
+                  </p>
+                ) : items.length === 0 ? (
+                  <p className="px-4 py-4 text-xs text-slate-500">No catalog products match &ldquo;{catalogQuery}&rdquo;.</p>
+                ) : (
+                  <ul className="grid max-h-[260px] gap-2 overflow-y-auto p-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {items.map((it) => {
+                      const added = addedBarcodes.has(it.barcode.trim());
+                      const img = it.imagePath ? resolveProductImg(it.imagePath) : null;
+                      return (
+                        <li key={it.listingId} className="flex items-center gap-2.5 rounded-lg border border-slate-200/90 px-2.5 py-2">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-md border border-slate-100 bg-slate-50">
+                            {img ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={img} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
+                            ) : (
+                              <ShoppingBag className="h-4 w-4 text-slate-300" />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-semibold text-[#0F1F38]">{it.name}</p>
+                            <p className="truncate font-mono text-[10px] text-slate-500">
+                              {it.price !== null ? `$${it.price.toFixed(2)} · ` : ""}
+                              {it.barcode}
+                            </p>
+                          </div>
+                          {added ? (
+                            <span className="inline-flex h-7 items-center gap-1 rounded-md bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700">
+                              <CheckCircle2 className="h-3 w-3" /> Added
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={addingListingId !== null}
+                              onClick={() => addFromCatalog(it)}
+                              className="inline-flex h-7 items-center gap-1 rounded-md bg-[#0F2440] px-2.5 text-[11px] font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+                            >
+                              {addingListingId === it.listingId ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+                              Add
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })()}
+
+          {(showManualProduct || selectedProduct || storeCatalog.length === 0) && (
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -906,6 +1105,8 @@ export function MissionBuilderView({
                   }
                   setSelectedProduct(null);
                   setProductImagePreview(null);
+                  setProductImageUrl("");
+                  setShowProdLibrary(false);
                   (e.target as HTMLFormElement).reset();
                   router.refresh();
                 }
@@ -929,6 +1130,8 @@ export function MissionBuilderView({
                     onClick={() => {
                       setSelectedProduct(null);
                       setProductImagePreview(null);
+                      setProductImageUrl("");
+                      setShowProdLibrary(false);
                     }}
                     className="h-8 px-2.5 text-xs"
                   >
@@ -1056,8 +1259,11 @@ export function MissionBuilderView({
                       type="file"
                       name="productFile"
                       accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
+                      onChange={async (e) => {
+                        const input = e.target;
+                        const picked = input.files?.[0];
+                        const file = picked ? await compressImage(picked, { maxDimension: 1200 }) : null;
+                        if (file && picked && file !== picked) replaceInputFile(input, file);
                         if (file) {
                           if (file.size > 5 * 1024 * 1024) {
                             alert("File size exceeds 5MB limit. Please choose a smaller image.");
@@ -1075,114 +1281,181 @@ export function MissionBuilderView({
                     />
                   </label>
                   <label className="text-xs">
-                    <span className="mb-1 block text-[11px] font-semibold text-slate-600">Or Image URL</span>
+                    <span className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                      <span>Or Image URL</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const next = !showProdLibrary;
+                          setShowProdLibrary(next);
+                          if (next && sharedProdAssets.length === 0) {
+                            setLoadingProdAssets(true);
+                            try {
+                              const res = await fetch("/api/mission-assets", { cache: "no-store" });
+                              const data = await res.json();
+                              if (Array.isArray(data?.assets)) setSharedProdAssets(data.assets);
+                            } finally {
+                              setLoadingProdAssets(false);
+                            }
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+                      >
+                        <Upload className="h-3 w-3" /> Pick from Library
+                      </button>
+                    </span>
                     <input
                       name="imageAsset"
                       placeholder="https://..."
                       key={`asset-${selectedProduct?.id || "new"}`}
-                      defaultValue={selectedProduct?.image_asset || ""}
-                      onChange={(e) => setProductImagePreview(e.target.value)}
+                      value={productImageUrl || selectedProduct?.image_asset || ""}
+                      onChange={(e) => {
+                        setProductImageUrl(e.target.value);
+                        setProductImagePreview(e.target.value);
+                      }}
                       className="block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                     />
                   </label>
+                  {showProdLibrary && (
+                    <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-white p-2">
+                      {loadingProdAssets ? (
+                        <div className="flex items-center gap-1.5 py-2 text-xs text-slate-500">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" /> Loading library...
+                        </div>
+                      ) : sharedProdAssets.length === 0 ? (
+                        <p className="py-1.5 text-xs text-slate-500">No images in library yet. Upload one in Library first.</p>
+                      ) : (
+                        <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-28 overflow-y-auto">
+                          {sharedProdAssets.map((asset) => (
+                            <button
+                              key={asset.id}
+                              type="button"
+                              title={asset.label}
+                              onClick={() => {
+                                setProductImageUrl(asset.url);
+                                setProductImagePreview(asset.url);
+                                setShowProdLibrary(false);
+                              }}
+                              className={`aspect-square overflow-hidden rounded-md border-2 transition ${
+                                (productImageUrl || selectedProduct?.image_asset) === asset.url
+                                  ? "border-brand ring-1 ring-brand/30"
+                                  : "border-slate-200 hover:border-slate-400"
+                              }`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={asset.url} alt={asset.label} className="h-full w-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           </form>
+          )}
 
-          {/* Products grid */}
-          <div className="grid gap-4 md:grid-cols-2">
-            {productList.map((p) => {
-              const imgSrc = resolveProductImg(p.image_asset);
-              return (
-                <div key={p.id} className="panel p-5 flex flex-col justify-between bg-white border hover:shadow-sm transition">
-                  <div className="flex items-start gap-4">
-                    {/* Product Image Thumbnail */}
-                    <div className="h-20 w-20 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center p-1.5">
-                      {imgSrc ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={imgSrc}
-                          alt={p.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLElement).style.display = "none";
-                            const fb = e.currentTarget.nextElementSibling as HTMLElement;
-                            if (fb) fb.classList.remove("hidden");
-                          }}
-                        />
-                      ) : null}
-                      <div
-                        className={`grid h-full w-full place-items-center bg-blue-50/50 text-slate-300 ${
-                          imgSrc ? "hidden" : ""
-                        }`}
-                      >
-                        <ShoppingBag className="h-8 w-8 text-brand/40" />
-                      </div>
-                    </div>
-
-                    {/* Product Details */}
-                    <div className="flex-1 min-w-0">
-                      <span className="text-xs font-bold text-teal-700 uppercase tracking-wide">
-                        Barcode: {p.barcode}
+          {/* Products list */}
+          {productList.length > 0 && (
+            <div className="rounded-xl border border-slate-200/90 bg-white shadow-sm">
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+                <h4 className="text-sm font-semibold text-[#0F1F38]">
+                  Mission products <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{productList.length}</span>
+                </h4>
+                <p className="text-[11px] text-slate-500">Students scan these barcodes in the store.</p>
+              </div>
+              <ul className="divide-y divide-slate-100">
+                {productList.map((p) => {
+                  const imgSrc = resolveProductImg(p.image_asset);
+                  const fromCatalog = storeCatalog.some((it) => it.barcode.trim() === String(p.barcode ?? "").trim());
+                  return (
+                    <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 lg:flex-nowrap">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-100 bg-slate-50 p-1">
+                        {imgSrc ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={imgSrc}
+                            alt={p.name}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-contain"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLElement).style.display = "none";
+                            }}
+                          />
+                        ) : (
+                          <ShoppingBag className="h-5 w-5 text-slate-300" />
+                        )}
                       </span>
-                      <h5 className="font-extrabold text-ink text-base capitalize truncate mt-0.5">{p.name}</h5>
-                      <p className="text-sm font-bold text-brand mt-1">
-                        ${(p.price_cents / 100).toFixed(2)} · {p.weight_grams}g · {p.package_size}
-                      </p>
-                      <p className="text-xs text-muted mt-1.5 line-clamp-2">
-                        {p.instructions || "Scan to match item."}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Scannable Barcode Label & Download */}
-                  {p.barcode ? (
-                    <div className="mt-3 pt-3 border-t">
-                      <p className="text-xs font-bold text-muted mb-2">Scannable Barcode Label (Scan with App):</p>
-                      <BarcodeExportButton
-                        value={p.barcode}
-                        label={p.name}
-                        subtitle={`Code128 · ${(p.price_cents / 100).toFixed(2)} USD`}
-                        symbology="CODE128"
-                      />
-                    </div>
-                  ) : null}
-
-                  <div className="flex items-center justify-end gap-2 pt-3 mt-3 border-t">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => {
-                        setSelectedProduct(p);
-                        setProductImagePreview(p.image_asset || null);
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className="h-8 px-3 text-xs font-bold"
-                    >
-                      Edit Product
-                    </Button>
-                    <form
-                      action={async (fd) => {
-                        if (confirm(`Are you sure you want to delete ${p.name}?`)) {
-                          await deleteStage2Product(fd);
-                          setProductList((prev) => prev.filter((item) => item.id !== p.id));
-                          router.refresh();
-                        }
-                      }}
-                    >
-                      <input type="hidden" name="productId" value={p.id} />
-                      <input type="hidden" name="missionId" value={mission.id} />
-                      <Button variant="ghost" type="submit" className="h-8 px-2 text-rose-600 hover:bg-rose-50">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </form>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                      <div className="min-w-0 flex-1 basis-48">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-sm font-semibold capitalize text-[#0F1F38]">{p.name}</p>
+                          {storeCatalog.length > 0 &&
+                            (fromCatalog ? (
+                              <span className="shrink-0 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">In store</span>
+                            ) : (
+                              <span
+                                title="Not in this store's catalog. Confirm it is on the shelf."
+                                className="shrink-0 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                              >
+                                Custom
+                              </span>
+                            ))}
+                        </div>
+                        <p className="truncate text-[11px] text-slate-500">
+                          ${(Number(p.price_cents ?? 0) / 100).toFixed(2)} · {p.weight_grams}g · {p.package_size}
+                          {p.instructions ? ` · ${p.instructions}` : ""}
+                        </p>
+                      </div>
+                      {p.barcode ? (
+                        <div className="w-full shrink-0 lg:w-[250px]">
+                          <BarcodeExportButton
+                            inline
+                            value={p.barcode}
+                            label={p.name}
+                            subtitle={`Code128 · ${(Number(p.price_cents ?? 0) / 100).toFixed(2)} USD`}
+                            symbology="CODE128"
+                          />
+                        </div>
+                      ) : null}
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => {
+                            setSelectedProduct(p);
+                            setShowManualProduct(true);
+                            setProductImageUrl(p.image_asset || "");
+                            setProductImagePreview(p.image_asset || null);
+                            setShowProdLibrary(false);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="h-7 rounded-md px-2.5 text-[11px] font-semibold"
+                        >
+                          Edit
+                        </Button>
+                        <form
+                          action={async (fd) => {
+                            if (confirm(`Are you sure you want to delete ${p.name}?`)) {
+                              await deleteStage2Product(fd);
+                              setProductList((prev) => prev.filter((item) => item.id !== p.id));
+                              router.refresh();
+                            }
+                          }}
+                        >
+                          <input type="hidden" name="productId" value={p.id} />
+                          <input type="hidden" name="missionId" value={mission.id} />
+                          <Button variant="ghost" type="submit" title="Delete product" className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </form>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 
@@ -1270,7 +1543,20 @@ export function MissionBuilderView({
       {/* STAGE 4: MATHEMATICS */}
       {activeTab === "stage4" && (
         <div className="space-y-4">
-          <form action={async (fd) => { await saveStage4Math(fd); }} className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
+          <form
+            key={`s4-form-${selectedQuestion?.id || "new"}-${s4FormKey}`}
+            action={async (fd) => {
+              const res = await saveStage4Math(fd);
+              if (res && "error" in res && res.error) {
+                alert(res.error);
+                return;
+              }
+              setSelectedQuestion(null);
+              setS4FormKey((k) => k + 1);
+              router.refresh();
+            }}
+            className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3"
+          >
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <h4 className="text-sm font-bold text-[#0F1F38]">
                 {selectedQuestion ? "Edit Math Question" : "Add Math Question"}
@@ -1298,7 +1584,7 @@ export function MissionBuilderView({
                   name="prompt"
                   key={`s4-prompt-${selectedQuestion?.id || "new"}`}
                   defaultValue={selectedQuestion?.prompt_text || ""}
-                  placeholder="e.g. Which item costs more?"
+                  placeholder={MATH_KIND_COPY[s4Kind]?.prompt ?? MATH_KIND_COPY.priceMore.prompt}
                   className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
@@ -1308,6 +1594,7 @@ export function MissionBuilderView({
                   name="kind"
                   key={`s4-kind-${selectedQuestion?.id || "new"}`}
                   defaultValue={selectedQuestion?.question_kind || "priceMore"}
+                  onChange={(e) => setS4Kind(e.target.value)}
                   className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 >
                   <option value="priceMore">Price comparison (more)</option>
@@ -1323,7 +1610,7 @@ export function MissionBuilderView({
                   name="hint"
                   key={`s4-hint-${selectedQuestion?.id || "new"}`}
                   defaultValue={selectedQuestion?.hint_text || ""}
-                  placeholder="e.g. Compare the price tags."
+                  placeholder={MATH_KIND_COPY[s4Kind]?.hint ?? MATH_KIND_COPY.priceMore.hint}
                   className="mt-1 block h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-normal text-[#0F1F38] focus:border-blue-600 focus:outline-none"
                 />
               </label>
@@ -1337,6 +1624,8 @@ export function MissionBuilderView({
                   initialCorrect={selectedQuestion?.answer_config?.correct || ""}
                   mediaAssets={assets}
                   missionId={mission.id}
+                  placeholderHints={(MATH_KIND_COPY[s4Kind] ?? MATH_KIND_COPY.priceMore).choices}
+                  helpText={(MATH_KIND_COPY[s4Kind] ?? MATH_KIND_COPY.priceMore).help}
                 />
               </div>
             </div>
@@ -1347,7 +1636,7 @@ export function MissionBuilderView({
             {stage4Questions.map((q, idx) => (
               <div key={q.id} className="panel p-4 flex justify-between items-center hover:bg-slate-50 transition border rounded-2xl">
                 <div>
-                  <span className="text-xs font-bold text-purple-700 uppercase">Math #{idx + 1} ({q.question_kind || "priceMore"})</span>
+                  <span className="text-xs font-bold text-purple-700 uppercase">Math #{idx + 1} · {MATH_KIND_LABELS[q.question_kind || "priceMore"] ?? q.question_kind}</span>
                   <h5 className="font-extrabold text-ink">{q.prompt_text}</h5>
                   <p className="text-xs text-muted mt-1">
                     Options: {q.answer_config?.options?.join(", ")} · Correct: <span className="font-bold text-green-700">{q.answer_config?.correct}</span>
@@ -1562,7 +1851,10 @@ export function MissionBuilderView({
                   <input
                     type="file"
                     accept="image/*,audio/*"
-                    onChange={(e) => setUploadSelectedFile(e.target.files?.[0] || null)}
+                    onChange={async (e) => {
+                      const picked = e.target.files?.[0] || null;
+                      setUploadSelectedFile(picked ? await compressImage(picked) : null);
+                    }}
                     className="hidden"
                   />
                 </label>

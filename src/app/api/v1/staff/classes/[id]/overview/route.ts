@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { authorizeStaffRequest, canAccessClass, forbidden } from "@/lib/auth/staff-api";
 
 const isUuid = (str: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 
@@ -10,17 +11,27 @@ export async function GET(
   try {
     const { id: classId } = await params;
     const supabase = createAdminClient();
+    const auth = await authorizeStaffRequest(req, supabase);
+    if (!auth.ok) return auth.response;
 
-    // Get class info
+    // Get class info (only classes this staff member is assigned to)
     let cls: any = null;
     if (isUuid(classId)) {
+      if (!canAccessClass(auth, classId)) return forbidden();
       const { data } = await supabase.from("classes").select("id, name, confirmed_stars, target_stars").eq("id", classId).single();
       cls = data;
     }
     if (!cls) {
-      const { data } = await supabase.from("classes").select("id, name, confirmed_stars, target_stars").limit(1).single();
+      // Non-UUID alias from the app: fall back to the caller's own first class only.
+      let fallback = supabase.from("classes").select("id, name, confirmed_stars, target_stars");
+      if (auth.classIds !== null) {
+        if (!auth.classIds.length) return forbidden();
+        fallback = fallback.in("id", auth.classIds);
+      }
+      const { data } = await fallback.order("name").limit(1).maybeSingle();
       cls = data;
     }
+    if (!cls) return NextResponse.json({ error: "Class not found" }, { status: 404 });
 
     const actualClassId = cls?.id || "00000000-0000-0000-0000-000000000021";
     const room = cls?.name || "Room 12";

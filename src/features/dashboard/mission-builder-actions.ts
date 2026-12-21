@@ -298,6 +298,7 @@ export async function saveStage1Question(formData: FormData) {
   const hint = String(formData.get("hint") ?? "").trim();
   const correct = String(formData.get("correct") ?? "").trim();
   const optionsRaw = String(formData.get("options") ?? "").trim();
+  const optionsJsonRaw = String(formData.get("optionsJson") ?? "").trim();
   const questionId = String(formData.get("questionId") ?? "").trim();
   const optionImagesRaw = String(formData.get("optionImagesJson") ?? "").trim();
 
@@ -310,7 +311,18 @@ export async function saveStage1Question(formData: FormData) {
 
   if (!prompt || !correct) return { error: "Prompt and correct answer are required." };
 
-  const options = optionsRaw ? optionsRaw.split(",").map((s) => s.trim()).filter(Boolean) : [correct];
+  let options: string[] = [];
+  if (optionsJsonRaw) {
+    try {
+      const parsed = JSON.parse(optionsJsonRaw);
+      if (Array.isArray(parsed)) {
+        options = parsed.map((s) => String(s ?? "").trim()).filter(Boolean);
+      }
+    } catch (_) {}
+  }
+  if (options.length === 0) {
+    options = optionsRaw ? optionsRaw.split(",").map((s) => s.trim()).filter(Boolean) : [correct];
+  }
   if (!options.includes(correct)) options.unshift(correct);
 
   const adminClient = createAdminClient();
@@ -527,6 +539,7 @@ export async function saveStage4Math(formData: FormData) {
   const correct = String(formData.get("correct") ?? "").trim();
   const hint = String(formData.get("hint") ?? "").trim();
   const optionsRaw = String(formData.get("options") ?? "").trim();
+  const optionsJsonRaw = String(formData.get("optionsJson") ?? "").trim();
   const questionId = String(formData.get("questionId") ?? "").trim();
   const optionImagesRaw = String(formData.get("optionImagesJson") ?? "").trim();
 
@@ -539,7 +552,18 @@ export async function saveStage4Math(formData: FormData) {
 
   if (!prompt || !correct) return { error: "Prompt and correct answer are required." };
 
-  const options = optionsRaw ? optionsRaw.split(",").map((s) => s.trim()).filter(Boolean) : [correct];
+  let options: string[] = [];
+  if (optionsJsonRaw) {
+    try {
+      const parsed = JSON.parse(optionsJsonRaw);
+      if (Array.isArray(parsed)) {
+        options = parsed.map((s) => String(s ?? "").trim()).filter(Boolean);
+      }
+    } catch (_) {}
+  }
+  if (options.length === 0) {
+    options = optionsRaw ? optionsRaw.split(",").map((s) => s.trim()).filter(Boolean) : [correct];
+  }
   if (!options.includes(correct)) options.unshift(correct);
 
   const adminClient = createAdminClient();

@@ -23,13 +23,10 @@ export async function GET(req: Request) {
 
     const studentIds = (links ?? []).map((l) => l.student_id);
 
-    // If no links yet, return empty list or fallback demo child
+    // A parent only ever sees children linked to their own account. With no
+    // links yet, return an empty list (never another family's child).
     if (!studentIds.length) {
-      // Check if any student exists in the database
-      const { data: anyStudent } = await supabase.from("students").select("id").limit(1);
-      if (anyStudent?.[0]?.id) {
-        studentIds.push(anyStudent[0].id);
-      }
+      return NextResponse.json({ children: [] });
     }
 
     const { data: students } = await supabase

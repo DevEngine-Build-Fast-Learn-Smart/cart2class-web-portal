@@ -3,10 +3,12 @@ import {
   StoreProductsClientView,
   type StoreProductListing,
 } from "./store-products-client-view";
+import { getMyStoreIds, storeIdFilter } from "@/lib/permissions/store-scope";
 
 export async function StoreProductsView({ supabase }: { supabase: SupabaseClient }) {
+  const myStoreIds = storeIdFilter(await getMyStoreIds(supabase));
   const [{ data: stores }, { data, error }, { count: missionBarcodeCount }] = await Promise.all([
-    supabase.from("stores").select("id,name").eq("is_active", true).order("name"),
+    supabase.from("stores").select("id,name").in("id", myStoreIds).eq("is_active", true).order("name"),
     supabase.rpc("my_store_product_listings"),
     supabase
       .from("mission_products")

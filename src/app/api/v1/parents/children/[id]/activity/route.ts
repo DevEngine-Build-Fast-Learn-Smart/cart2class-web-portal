@@ -20,40 +20,40 @@ export async function GET(
 
     const supabase = createAdminClient();
 
-    let studentId = rawStudentId;
-    if (!isUuid(rawStudentId)) {
-      const { data: st } = await supabase
-        .from("students")
-        .select("id")
-        .or(`card_code.eq.${rawStudentId},first_name.ilike.%${rawStudentId.replace("stu_", "")}%`)
-        .limit(1)
-        .single();
-      studentId = st?.id || "00000000-0000-0000-0000-000000000041";
-    }
-
-    // Verify parent has link to student (unless admin)
+    // Children this parent is actually linked to (admins are not restricted).
+    let linkedIds: string[] | null = null;
     if (payload.role !== "admin") {
-      const { data: link } = await supabase
+      const { data: links } = await supabase
         .from("parent_student_relationships")
         .select("student_id")
         .eq("parent_user_id", payload.sub)
-        .eq("is_active", true)
-        .eq("student_id", studentId)
-        .limit(1);
-
-      if (!link?.[0]) {
-        // Also check fallback for demo
-        const { data: anyLink } = await supabase
-          .from("parent_student_relationships")
-          .select("student_id")
-          .eq("parent_user_id", payload.sub)
-          .eq("is_active", true)
-          .limit(1);
-
-        if (!anyLink?.[0]) {
-          return NextResponse.json({ error: "Forbidden: child not linked to this parent account" }, { status: 403 });
-        }
+        .eq("is_active", true);
+      linkedIds = (links ?? []).map((l) => l.student_id as string);
+      if (!linkedIds.length) {
+        return NextResponse.json({ error: "Forbidden: child not linked to this parent account" }, { status: 403 });
       }
+    }
+
+    let studentId: string | null = isUuid(rawStudentId) ? rawStudentId : null;
+    if (!studentId) {
+      // Non-UUID alias from the app (card code or "stu_<name>"): resolve it only
+      // among the parent's own children. Values are passed as parameters, never
+      // interpolated into a filter string.
+      const candidates = () => {
+        const q = supabase.from("students").select("id, first_name");
+        return linkedIds ? q.in("id", linkedIds) : q;
+      };
+      const { data: byCard } = await candidates().eq("card_code", rawStudentId).limit(1);
+      studentId = byCard?.[0]?.id ?? null;
+      if (!studentId) {
+        const needle = rawStudentId.replace(/^stu_/, "").toLowerCase();
+        const { data: pool } = await candidates().limit(linkedIds ? 50 : 500);
+        studentId = pool?.find((s) => s.first_name?.toLowerCase().includes(needle))?.id ?? null;
+      }
+    }
+
+    if (!studentId || (linkedIds && !linkedIds.includes(studentId))) {
+      return NextResponse.json({ error: "Forbidden: child not linked to this parent account" }, { status: 403 });
     }
 
     // Get student info

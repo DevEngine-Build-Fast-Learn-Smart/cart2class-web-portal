@@ -2,8 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireAnyRole } from "@/lib/permissions/access";
+
+// Barcode registry writes are limited to admins and teachers (store managers
+// manage their own listings through the Products page RPCs).
+async function assertBarcodeManager() {
+  const access = await requireAnyRole(["admin", "teacher"]);
+  return !access.unavailable;
+}
 
 export async function createQuickProductBarcode(formData: FormData) {
+  if (!(await assertBarcodeManager())) return { error: "Not authorized." };
   const adminClient = createAdminClient();
   const name = String(formData.get("name") ?? "").trim();
   const barcode = String(formData.get("barcode") ?? "").trim();
@@ -144,6 +153,7 @@ export async function createQuickProductBarcode(formData: FormData) {
 }
 
 export async function deleteProductBarcode(formData: FormData) {
+  if (!(await assertBarcodeManager())) return { error: "Not authorized." };
   const adminClient = createAdminClient();
   const barcode = String(formData.get("barcode") ?? "").trim();
   const missionProductId = String(formData.get("missionProductId") ?? "").trim() || null;
@@ -185,6 +195,7 @@ export async function deleteProductBarcode(formData: FormData) {
 }
 
 export async function recordCodeScanAction(formData: FormData) {
+  if (!(await assertBarcodeManager())) return { error: "Not authorized." };
   const adminClient = createAdminClient();
   const codeType = String(formData.get("codeType") ?? "").trim();
   const codeId = String(formData.get("codeId") ?? "").trim();

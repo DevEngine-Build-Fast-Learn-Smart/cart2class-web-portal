@@ -37,13 +37,21 @@ function ProductFormFields({
   stores,
   listing,
   onCancel,
+  onSaved,
 }: {
   stores: StoreOption[];
   listing?: StoreProductListing;
   onCancel: () => void;
+  onSaved: () => void;
 }) {
   return (
-    <form action={saveStoreProduct} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <form
+      action={async (fd) => {
+        await saveStoreProduct(fd);
+        onSaved();
+      }}
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+    >
       {listing ? (
         <>
           <input type="hidden" name="storeId" value={listing.store_id} />
@@ -210,6 +218,16 @@ function ProductFormFields({
   );
 }
 
+function formatPrice(price: number | string, currency?: string | null) {
+  const n = Number(price);
+  if (!Number.isFinite(n)) return `${currency ?? ""} ${price}`.trim();
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD" }).format(n);
+  } catch {
+    return `${currency ?? ""} ${n.toFixed(2)}`.trim();
+  }
+}
+
 export function StoreProductsClientView({
   stores,
   listings,
@@ -249,31 +267,22 @@ export function StoreProductsClientView({
   return (
     <main className="page-shell space-y-5">
       {/* Compact Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow">Store partner portal</p>
-          <h1 className="mt-0.5 text-2xl font-black tracking-tight text-navy">Products</h1>
-          <p className="mt-0.5 text-sm text-muted">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Store partner portal</p>
+          <h1 className="mt-1 text-[1.75rem] font-bold tracking-tight text-[#0F1F38]">Products</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Manage branch product listings, pricing, availability, and barcodes.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {missionBarcodeCount > 0 && (
-            <Link
-              href="/store/barcodes"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <Barcode className="h-3.5 w-3.5 text-slate-500" />
-              Mission Barcodes ({missionBarcodeCount})
-            </Link>
-          )}
           {stores.length > 0 && (
             <Button
               onClick={() => setShowAddForm((prev) => !prev)}
-              className="h-9 bg-[#0F2440] px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
+              className="h-10 rounded-xl bg-[#0F2440] px-4 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Product
+              <Plus className="mr-1.5 h-4 w-4" /> Add Product
             </Button>
           )}
         </div>
@@ -281,7 +290,7 @@ export function StoreProductsClientView({
 
       {/* Add Product Form */}
       {showAddForm && stores.length > 0 && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50/30 p-5 space-y-3">
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/30 p-5 shadow-sm space-y-3">
           <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
             <h2 className="text-sm font-bold text-navy">Add Product Listing</h2>
             <button
@@ -292,12 +301,16 @@ export function StoreProductsClientView({
               <X className="h-4 w-4" />
             </button>
           </div>
-          <ProductFormFields stores={stores} onCancel={() => setShowAddForm(false)} />
+          <ProductFormFields
+            stores={stores}
+            onCancel={() => setShowAddForm(false)}
+            onSaved={() => setShowAddForm(false)}
+          />
         </div>
       )}
 
       {/* Products Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <TableToolbar
           search={search}
           onSearchChange={(val) => {
@@ -330,26 +343,27 @@ export function StoreProductsClientView({
         </TableToolbar>
 
         <div className="w-full overflow-x-auto">
-          <table className="w-full table-fixed text-left text-[13px]">
-            <thead className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <table className="w-full min-w-[860px] table-fixed text-left text-sm">
+            <thead className="border-b border-slate-200/80 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="w-[30%] px-4 py-3">Product</th>
-                <th className="w-[20%] px-3 py-3">Barcode</th>
-                <th className="w-[18%] px-3 py-3">Price &amp; Size</th>
-                <th className="w-[14%] px-3 py-3">Status</th>
-                <th className="w-[18%] px-4 py-3 text-right">Actions</th>
+                <th className="w-[28%] px-5 py-3">Product</th>
+                <th className="w-[28%] px-3 py-3">Barcode</th>
+                <th className="w-[15%] px-3 py-3">Price &amp; Size</th>
+                <th className="w-[13%] px-3 py-3">Status</th>
+                <th className="w-[16%] px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {hasError ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-slate-500">
+                  <td colSpan={5} className="px-5 py-14 text-center text-sm text-slate-500">
                     Products are temporarily unavailable. Please refresh.
                   </td>
                 </tr>
               ) : paged.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-xs text-slate-500">
+                  <td colSpan={5} className="px-5 py-14 text-center text-sm text-slate-500">
+                    <Package className="mx-auto mb-2 h-8 w-8 text-slate-300" />
                     {listings.length === 0
                       ? "No store product listings yet. Click Add Product to create one."
                       : "No products match your search or filter."}
@@ -357,72 +371,78 @@ export function StoreProductsClientView({
                 </tr>
               ) : (
                 paged.map((item) => (
-                  <tr key={item.listing_id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                  <tr key={item.listing_id} className="transition hover:bg-slate-50/60">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3 min-w-0">
                         {item.image_path ? (
                           <img
                             src={item.image_path}
                             alt=""
-                            className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-slate-50 object-cover"
+                            className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 bg-slate-50 object-cover"
                           />
                         ) : (
-                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600">
-                            <Package className="h-4 w-4" />
+                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
+                            <Package className="h-5 w-5" />
                           </span>
                         )}
                         <div className="min-w-0">
-                          <span className="block truncate font-bold text-[#0F1F38]">{item.name}</span>
-                          <span className="block truncate text-[11px] text-slate-500">
+                          <span className="block truncate font-semibold text-[#0F1F38]">{item.name}</span>
+                          <span className="mt-0.5 block truncate text-xs text-slate-500">
                             {item.brand || item.category || "Store product"}
                           </span>
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-4">
                       {item.barcode ? (
                         <BarcodeExportButton
                           value={item.barcode}
                           label={item.name}
                           subtitle={`${item.category ?? "Store product"} · ${item.barcode_symbology || "CODE128"}`}
                           symbology={(item.barcode_symbology as any) || "CODE128"}
-                          compact
+                          inline
                         />
                       ) : (
                         <span className="text-xs text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-xs">
-                      <span className="block font-semibold text-[#0F1F38]">
-                        {item.price == null ? "—" : `${item.currency} ${item.price}`}
+                    <td className="px-3 py-4">
+                      <span className="block font-semibold tabular-nums text-[#0F1F38]">
+                        {item.price == null ? "—" : formatPrice(item.price, item.currency)}
                       </span>
-                      <span className="block truncate text-slate-500">
+                      <span className="mt-0.5 block truncate text-xs text-slate-500">
                         {item.package_size || item.weight_text || "—"}
                       </span>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-4">
                       <Badge tone={item.is_archived ? "slate" : item.is_available ? "green" : "amber"}>
                         {item.is_archived ? "Archived" : item.is_available ? "Available" : "Unavailable"}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-4">
                       {!item.is_archived ? (
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="secondary"
                             onClick={() => setEditingListing(item)}
-                            className="h-7 px-2 text-xs font-semibold"
+                            className="h-8 rounded-lg px-3 text-xs font-semibold"
                           >
-                            <Edit2 className="mr-1 h-3 w-3" /> Edit
+                            <Edit2 className="mr-1.5 h-3.5 w-3.5" /> Edit
                           </Button>
-                          <form action={archiveStoreProduct}>
+                          <form
+                            action={archiveStoreProduct}
+                            onSubmit={(e) => {
+                              if (!confirm(`Archive "${item.name}"? It will no longer appear to learners.`)) e.preventDefault();
+                            }}
+                          >
                             <input type="hidden" name="listingId" value={item.listing_id} />
                             <button
                               type="submit"
                               title="Archive product"
-                              className="rounded-lg p-1.5 text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
+                              aria-label={`Archive ${item.name}`}
+                              className="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                             >
-                              <Archive className="h-3.5 w-3.5" />
+                              <Archive className="h-4 w-4" />
                             </button>
                           </form>
                         </div>
@@ -448,10 +468,10 @@ export function StoreProductsClientView({
 
       {/* Edit Product Modal */}
       {editingListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-4 backdrop-blur-xs">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border bg-white p-5 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/60 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-sm font-bold text-navy">Edit {editingListing.name}</h3>
+              <h3 className="text-base font-bold text-navy">Edit {editingListing.name}</h3>
               <button
                 type="button"
                 onClick={() => setEditingListing(null)}
@@ -464,6 +484,7 @@ export function StoreProductsClientView({
               stores={stores}
               listing={editingListing}
               onCancel={() => setEditingListing(null)}
+              onSaved={() => setEditingListing(null)}
             />
           </div>
         </div>

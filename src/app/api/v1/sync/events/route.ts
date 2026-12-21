@@ -3,6 +3,12 @@ import crypto from "crypto";
 
 import { assignedMission, StudentMissionError } from "@/lib/student-mission";
 import { requireStudentSession, StudentSessionError } from "@/lib/student-session";
+import {
+  createPortalNotifications,
+  getClassTeacherIds,
+  getStoreMemberIds,
+  getStudentParentIds,
+} from "@/lib/notifications/portal-events";
 
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const deterministicUuid = (seed: string) => {
@@ -164,6 +170,20 @@ export async function POST(request: Request) {
           .from("classes")
           .update({ confirmed_stars: nextStars })
           .eq("id", classId);
+        // Notify partner store when the class reaches its reward target
+        if (reward.current_stars < reward.target_stars && nextStars >= reward.target_stars && payload.storeId) {
+          const storeUserIds = await getStoreMemberIds(payload.storeId);
+          await createPortalNotifications({
+            recipientIds: storeUserIds,
+            type: "reward_ready",
+            title: "Class Reward Goal Reached!",
+            body: `A partner classroom reached ${nextStars}/${reward.target_stars} stars. Please prepare their reward for pickup.`,
+            senderName: "Cart2Class",
+            senderRole: "system",
+            targetLabel: "Store Rewards",
+            payload: { class_id: classId, reward_id: reward.id },
+          });
+        }
       } else {
         await supabase.from("reward_goals").insert({
           class_id: classId,
@@ -179,6 +199,26 @@ export async function POST(request: Request) {
           .update({ confirmed_stars: mission.stars })
           .eq("id", classId);
       }
+
+      // Notify assigned teacher(s) and linked parent(s) about mission completion
+      const [{ data: stuRow }, { data: missionRow }, teacherIds, parentIds] = await Promise.all([
+        supabase.from("students").select("first_name,last_initial").eq("id", session.student_id).maybeSingle(),
+        supabase.from("missions").select("title").eq("id", assignment.mission_id).maybeSingle(),
+        getClassTeacherIds(classId),
+        getStudentParentIds(session.student_id),
+      ]);
+      const studentName = stuRow ? `${stuRow.first_name} ${stuRow.last_initial ?? ""}`.trim() : "A student";
+      const missionTitle = missionRow?.title || "a mission";
+      await createPortalNotifications({
+        recipientIds: [...teacherIds, ...parentIds],
+        type: "mission_completed",
+        title: "Mission Completed!",
+        body: `${studentName} completed "${missionTitle}" and earned ${mission.stars} stars!`,
+        senderName: studentName,
+        senderRole: "student",
+        targetLabel: missionTitle,
+        payload: { student_id: session.student_id, mission_id: assignment.mission_id, stars: mission.stars },
+      });
     }
 
     // Log student activity / mission completion to audit_logs

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { authorizeStaffRequest, canAccessClass, forbidden } from "@/lib/auth/staff-api";
 
 const isUuid = (str: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 
@@ -13,12 +14,22 @@ export async function POST(
     const { missionId: rawMissionId, storeId, opensAt, expiresAt } = body;
 
     const supabase = createAdminClient();
+    const auth = await authorizeStaffRequest(req, supabase);
+    if (!auth.ok) return auth.response;
 
     let actualClassId = classId;
     if (!isUuid(classId)) {
-      const { data } = await supabase.from("classes").select("id").limit(1).single();
-      actualClassId = data?.id || "00000000-0000-0000-0000-000000000021";
+      // Non-UUID alias from the app: use the caller's own first class only.
+      let fallback = supabase.from("classes").select("id");
+      if (auth.classIds !== null) {
+        if (!auth.classIds.length) return forbidden();
+        fallback = fallback.in("id", auth.classIds);
+      }
+      const { data } = await fallback.order("name").limit(1).maybeSingle();
+      if (!data?.id) return NextResponse.json({ error: "Class not found" }, { status: 404 });
+      actualClassId = data.id;
     }
+    if (!canAccessClass(auth, actualClassId)) return forbidden();
 
     let missionId = rawMissionId;
     if (!isUuid(missionId) || missionId === "fruit-veggie-04") {
@@ -33,7 +44,7 @@ export async function POST(
       .limit(1)
       .single();
 
-    const assignedBy = teacherAssignment?.teacher_user_id || "00000000-0000-0000-0000-000000000001";
+    const assignedBy = auth.userId || teacherAssignment?.teacher_user_id;
 
     // Get mission version
     const { data: version } = await supabase

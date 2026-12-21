@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { authorizeStaffRequest, canAccessClass, forbidden } from "@/lib/auth/staff-api";
 
 const isUuid = (str: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 
@@ -13,29 +14,31 @@ export async function GET(
     const missionId = url.searchParams.get("missionId") || "fruit-veggie-04";
 
     const supabase = createAdminClient();
+    const auth = await authorizeStaffRequest(req, supabase);
+    if (!auth.ok) return auth.response;
+    if (auth.classIds !== null && !auth.classIds.length) return forbidden();
 
-    // Find student
+    // Find student, searching only inside the caller's own classes
+    const studentQuery = () => {
+      const q = supabase
+        .from("students")
+        .select("id, first_name, last_initial, class_id, classes:class_id(name)");
+      return auth.classIds === null ? q : q.in("class_id", auth.classIds);
+    };
     let student: any = null;
     if (isUuid(studentId)) {
-      const { data } = await supabase
-        .from("students")
-        .select("id, first_name, last_initial, class_id, classes:class_id(name)")
-        .eq("id", studentId)
-        .single();
+      const { data } = await studentQuery().eq("id", studentId).maybeSingle();
       student = data;
     } else {
-      const { data } = await supabase
-        .from("students")
-        .select("id, first_name, last_initial, class_id, classes:class_id(name)")
-        .eq("card_code", studentId)
-        .single();
+      const { data } = await studentQuery().eq("card_code", studentId).maybeSingle();
       student = data;
       if (!student) {
-        const { data: all } = await supabase
-          .from("students")
-          .select("id, first_name, last_initial, class_id, classes:class_id(name)");
+        const { data: all } = await studentQuery();
         student = all?.find((s) => studentId.toLowerCase().includes(s.first_name.toLowerCase()));
       }
+    }
+    if (!student || !canAccessClass(auth, student.class_id)) {
+      return NextResponse.json({ error: "Student not found" }, { status: 404 });
     }
 
     const actualName = student ? `${student.first_name} ${student.last_initial ?? ""}`.trim() : "Maya";

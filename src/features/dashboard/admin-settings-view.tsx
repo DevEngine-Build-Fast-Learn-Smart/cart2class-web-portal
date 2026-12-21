@@ -23,8 +23,11 @@ import {
   Check,
   AlertTriangle,
   Download,
+  Smartphone,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppDownloadButtons } from "@/components/shared/app-download-buttons";
 import {
   usePortalSettings,
   withCacheBust,
@@ -35,6 +38,7 @@ import {
   BUILT_IN_VOICE_PROFILES,
   type AppVoiceProfileId,
 } from "@/lib/portal-settings-shared";
+import { compressImage } from "@/lib/utils/image-compression";
 
 type Row = Record<string, unknown>;
 
@@ -76,7 +80,7 @@ export function AdminSettingsView({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "branding" | "audio" | "pdf" | "governance" | "stores" | "danger"
+    "branding" | "audio" | "marketing" | "pdf" | "governance" | "stores" | "danger"
   >("branding");
 
   // Keep form in sync whenever server/client settings hydrate or update
@@ -103,14 +107,15 @@ export function AdminSettingsView({
   const handleLogoFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const file = e.target.files?.[0];
+    const picked = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
+    if (!picked) return;
 
-    if (!file.type.startsWith("image/")) {
+    if (!picked.type.startsWith("image/")) {
       setErrorMsg("Please select a valid image file (PNG, JPG, SVG, or WebP).");
       return;
     }
+    const file = await compressImage(picked, { maxDimension: 1024, quality: 0.9 });
     if (file.size > 5 * 1024 * 1024) {
       setErrorMsg("Logo file exceeds 5MB. Please choose a smaller image.");
       return;
@@ -136,9 +141,11 @@ export function AdminSettingsView({
   const handleFaviconFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const file = e.target.files?.[0];
+    const picked = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
+    if (!picked) return;
+    // ICO/SVG are left untouched; large PNG/WebP favicons are scaled down.
+    const file = await compressImage(picked, { maxDimension: 256, quality: 0.9, minBytes: 0 });
 
     const validExt =
       file.type.startsWith("image/") ||
@@ -464,9 +471,12 @@ export function AdminSettingsView({
   return (
     <main className="page-shell space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F1F38]">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
+            Administration
+          </p>
+          <h1 className="mt-1 text-[1.75rem] font-bold tracking-tight text-[#0F1F38]">
             Portal Settings
           </h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -480,7 +490,7 @@ export function AdminSettingsView({
             variant="secondary"
             disabled={resetting || saving}
             onClick={handleRestoreDefaults}
-            className="h-9 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="h-10 rounded-xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
             {resetting ? (
               <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -493,7 +503,7 @@ export function AdminSettingsView({
             type="button"
             disabled={saving || resetting}
             onClick={handleSave}
-            className="h-9 rounded-lg bg-[#0F1F38] px-4 text-xs font-semibold text-white hover:bg-[#162C4E]"
+            className="h-10 rounded-xl bg-[#0F1F38] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#162C4E]"
           >
             {saving ? (
               <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -521,34 +531,44 @@ export function AdminSettingsView({
       )}
 
       {/* Navigation Tabs */}
-      <div className="border-b border-slate-200 pb-3">
-        <nav className="flex flex-wrap gap-2">
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <nav
+          role="tablist"
+          aria-label="Settings sections"
+          className="flex min-w-max items-center gap-1 border-b border-slate-200"
+        >
           {[
-            { id: "branding", label: "Branding, Logo & Favicon", icon: Palette },
-            { id: "audio", label: "App Voice & Music", icon: Music },
-            { id: "pdf", label: "PDF Export & Badges", icon: FileText },
+            { id: "branding", label: "Branding", icon: Palette },
+            { id: "audio", label: "Voice & Music", icon: Music },
+            { id: "marketing", label: "App Marketing", icon: Smartphone },
+            { id: "pdf", label: "PDF & Badges", icon: FileText },
             { id: "governance", label: "Program Rules", icon: ShieldCheck },
             { id: "stores", label: "Store Policies", icon: Building2 },
             { id: "danger", label: "Danger Zone", icon: AlertTriangle },
           ].map((tab) => {
             const Icon = tab.icon;
             const isDanger = tab.id === "danger";
+            const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                  activeTab === tab.id
+                className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-3 text-sm font-semibold transition-colors ${
+                  isDanger ? "ml-auto" : ""
+                } ${
+                  isActive
                     ? isDanger
-                      ? "bg-rose-600 text-white"
-                      : "bg-[#0F1F38] text-white"
+                      ? "border-rose-600 text-rose-700"
+                      : "border-[#0F1F38] text-[#0F1F38]"
                     : isDanger
-                      ? "border border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#0F1F38]"
+                      ? "border-transparent text-rose-500 hover:text-rose-700"
+                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-[#0F1F38]"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
               </button>
             );
@@ -562,19 +582,19 @@ export function AdminSettingsView({
           {/* Left Column: Controls */}
           <div className="space-y-6">
             {/* Portal Identity */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-4">
               <div>
-                <h2 className="text-sm font-bold text-[#0F1F38]">
+                <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
                   Portal Name & Identity
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-1 text-[13px] leading-5 text-slate-500">
                   Displayed in the sidebar, browser tab title, landing page, login pages, and PDF exports.
                 </p>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="text-xs font-semibold text-slate-600">
+                  <label className="text-[13px] font-semibold text-slate-700">
                     Portal Name
                   </label>
                   <input
@@ -582,12 +602,12 @@ export function AdminSettingsView({
                     value={formData.platformName}
                     onChange={(e) => updateField("platformName", e.target.value)}
                     placeholder="e.g. Cart2Class"
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-hidden"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-600">
+                  <label className="text-[13px] font-semibold text-slate-700">
                     Organization Name
                   </label>
                   <input
@@ -597,12 +617,12 @@ export function AdminSettingsView({
                       updateField("organizationName", e.target.value)
                     }
                     placeholder="e.g. A.L.M.A."
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-hidden"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="text-xs font-semibold text-slate-600">
+                  <label className="text-[13px] font-semibold text-slate-700">
                     Tagline
                   </label>
                   <input
@@ -610,20 +630,20 @@ export function AdminSettingsView({
                     value={formData.tagline}
                     onChange={(e) => updateField("tagline", e.target.value)}
                     placeholder="e.g. Everyday learning, thoughtfully connected"
-                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-hidden"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
                   />
                 </div>
               </div>
             </section>
 
             {/* Web Portal Logo */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-sm font-bold text-[#0F1F38]">
+                  <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
                     Web Portal Logo
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-1 text-[13px] leading-5 text-slate-500">
                     Uploads immediately with automatic cache-busting—no browser refresh needed.
                   </p>
                 </div>
@@ -680,7 +700,7 @@ export function AdminSettingsView({
                       placeholder="https://example.com/logo.png"
                       value={logoUrlInput}
                       onChange={(e) => setLogoUrlInput(e.target.value)}
-                      className="mt-2 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-hidden"
+                      className="mt-2 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
                     />
                   </div>
                   <Button
@@ -697,13 +717,13 @@ export function AdminSettingsView({
             </section>
 
             {/* Website Favicon */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-sm font-bold text-[#0F1F38]">
+                  <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
                     Website Favicon
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-1 text-[13px] leading-5 text-slate-500">
                     Shown in browser tabs and bookmarks. Updates immediately with zero stale cache.
                   </p>
                 </div>
@@ -760,7 +780,7 @@ export function AdminSettingsView({
                       placeholder="https://example.com/favicon.png"
                       value={faviconUrlInput}
                       onChange={(e) => setFaviconUrlInput(e.target.value)}
-                      className="mt-2 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-hidden"
+                      className="mt-2 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
                     />
                   </div>
                   <Button
@@ -780,7 +800,7 @@ export function AdminSettingsView({
           {/* Right Column: Live Previews */}
           <div className="space-y-4">
             {/* Preview 1: Browser Tab */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Browser Tab Preview
               </p>
@@ -802,7 +822,7 @@ export function AdminSettingsView({
             </div>
 
             {/* Preview 2: Sidebar Header */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Sidebar Header Preview
               </p>
@@ -838,7 +858,7 @@ export function AdminSettingsView({
             </div>
 
             {/* Preview 3: PDF Credential Header */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 PDF Credential Preview
               </p>
@@ -878,17 +898,17 @@ export function AdminSettingsView({
       {activeTab === "audio" && (
         <div className="space-y-6">
           {/* Voice-Over Configuration */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+          <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
                   <Volume2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-[#0F1F38]">
+                  <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
                     App Voice-Over Configuration
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-1 text-[13px] leading-5 text-slate-500">
                     Choose the default read-aloud voice, speed, pitch, and volume for the mobile app.
                   </p>
                 </div>
@@ -1046,16 +1066,16 @@ export function AdminSettingsView({
           </section>
 
           {/* Background Music Configuration */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+          <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-5">
             <div className="flex items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
                 <Music className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-[#0F1F38]">
+                <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
                   App Background Music Library
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-1 text-[13px] leading-5 text-slate-500">
                   Select which background track is active by default, or upload your own MP3/WAV track.
                 </p>
               </div>
@@ -1084,7 +1104,7 @@ export function AdminSettingsView({
                         <p className="text-sm font-bold text-[#0F1F38]">
                           {track.name}
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-1 text-[13px] leading-5 text-slate-500">
                           {track.description}
                         </p>
                       </div>
@@ -1179,7 +1199,7 @@ export function AdminSettingsView({
               {/* Upload Custom Track */}
               <div className="flex flex-col gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4 sm:flex-row sm:items-end">
                 <div className="flex-1">
-                  <label className="text-xs font-semibold text-slate-600">
+                  <label className="text-[13px] font-semibold text-slate-700">
                     Custom Track Name (optional)
                   </label>
                   <input
@@ -1187,7 +1207,7 @@ export function AdminSettingsView({
                     value={musicTrackName}
                     onChange={(e) => setMusicTrackName(e.target.value)}
                     placeholder="e.g. Morning Piano Loop"
-                    className="mt-1.5 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-hidden"
+                    className="mt-1.5 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
                   />
                 </div>
                 <div>
@@ -1202,7 +1222,7 @@ export function AdminSettingsView({
                     type="button"
                     disabled={uploadingMusic}
                     onClick={() => musicInputRef.current?.click()}
-                    className="h-9 rounded-lg bg-[#0F1F38] px-4 text-xs font-semibold text-white hover:bg-[#162C4E]"
+                    className="h-10 rounded-xl bg-[#0F1F38] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#162C4E]"
                   >
                     {uploadingMusic ? (
                       <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -1279,21 +1299,270 @@ export function AdminSettingsView({
         </div>
       )}
 
-      {/* Tab 3: PDF Export & Badges Settings */}
+      {/* Tab 3: App Marketing & Store Download Links */}
+      {activeTab === "marketing" && (
+        <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+          <div className="space-y-6">
+            {/* Visibility & Section Copy */}
+            <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                    <Smartphone className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
+                      Public Landing Page App Download Section
+                    </h2>
+                    <p className="mt-1 text-[13px] leading-5 text-slate-500">
+                      Control the download banner and store buttons shown to visitors on the public homepage.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div>
+                  <p className="text-sm font-bold text-[#0F1F38]">
+                    Show Download App Buttons on Landing Page
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Displays Apple App Store and Google Play buttons in the Hero and Download section.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={formData.appMarketingEnabled}
+                  onChange={(e) =>
+                    updateField("appMarketingEnabled", e.target.checked)
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                />
+              </div>
+
+              <div className="grid gap-4">
+                <div>
+                  <label className="text-[13px] font-semibold text-slate-700">
+                    Section Heading
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.appMarketingHeading}
+                    onChange={(e) =>
+                      updateField("appMarketingHeading", e.target.value)
+                    }
+                    placeholder="e.g. Get the Cart2Class Mobile App"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[13px] font-semibold text-slate-700">
+                    Section Subtitle
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={formData.appMarketingSubtitle}
+                    onChange={(e) =>
+                      updateField("appMarketingSubtitle", e.target.value)
+                    }
+                    placeholder="Short description inviting parents, teachers, and learners to download the app."
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Live Store Links */}
+            <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-5">
+              <div>
+                <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
+                  Live Store Download Links
+                </h2>
+                <p className="mt-1 text-[13px] leading-5 text-slate-500">
+                  When a live link (<code className="font-mono text-[11px]">https://...</code>) is set, tapping the button redirects visitors directly to the store. Leave it blank if the app is not published yet.
+                </p>
+              </div>
+
+              {/* Apple App Store */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/app-store.png"
+                        alt="Apple App Store"
+                        className="h-full w-full object-contain"
+                      />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-[#0F1F38]">
+                        Apple App Store URL (iOS)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        e.g. https://apps.apple.com/app/cart2class/id...
+                      </p>
+                    </div>
+                  </div>
+                  {/^https?:\/\//i.test(formData.appStoreUrl.trim()) ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/80">
+                      <ExternalLink className="h-3 w-3" />
+                      Live Link
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200/80">
+                      Popup Mode
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="url"
+                  value={formData.appStoreUrl}
+                  onChange={(e) => updateField("appStoreUrl", e.target.value)}
+                  placeholder="https://apps.apple.com/app/..."
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-[#0F1F38] placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
+                />
+              </div>
+
+              {/* Google Play Store */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/play-store.png"
+                        alt="Google Play Store"
+                        className="h-full w-full object-contain"
+                      />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-[#0F1F38]">
+                        Google Play Store URL (Android)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        e.g. https://play.google.com/store/apps/details?id=...
+                      </p>
+                    </div>
+                  </div>
+                  {/^https?:\/\//i.test(formData.playStoreUrl.trim()) ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/80">
+                      <ExternalLink className="h-3 w-3" />
+                      Live Link
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200/80">
+                      Popup Mode
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="url"
+                  value={formData.playStoreUrl}
+                  onChange={(e) => updateField("playStoreUrl", e.target.value)}
+                  placeholder="https://play.google.com/store/apps/details?id=..."
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-[#0F1F38] placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
+                />
+              </div>
+            </section>
+
+            {/* Unpublished Popup Message */}
+            <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-4">
+              <div>
+                <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
+                  Not Yet Published Popup Message
+                </h2>
+                <p className="mt-1 text-[13px] leading-5 text-slate-500">
+                  Shown in a formal popup dialog when a visitor taps a store button whose live link is empty.
+                </p>
+              </div>
+
+              <div>
+                <label className="text-[13px] font-semibold text-slate-700">
+                  Popup Heading
+                </label>
+                <input
+                  type="text"
+                  value={formData.appUnpublishedTitle}
+                  onChange={(e) =>
+                    updateField("appUnpublishedTitle", e.target.value)
+                  }
+                  placeholder="e.g. Coming Soon to Mobile"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
+                />
+              </div>
+
+              <div>
+                <label className="text-[13px] font-semibold text-slate-700">
+                  Formal Message
+                </label>
+                <textarea
+                  rows={4}
+                  value={formData.appUnpublishedMessage}
+                  onChange={(e) =>
+                    updateField("appUnpublishedMessage", e.target.value)
+                  }
+                  placeholder="Write a polite message explaining that the app is under review and will launch soon..."
+                  className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm leading-6 text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
+                />
+              </div>
+            </section>
+          </div>
+
+          {/* Right Column: Interactive Live Preview */}
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Interactive Public Preview
+              </p>
+              <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-5 text-center space-y-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700 ring-1 ring-blue-200/80">
+                  <Smartphone className="h-3 w-3" />
+                  Mobile App
+                </span>
+                <h3 className="text-base font-extrabold text-[#0F1F38]">
+                  {formData.appMarketingHeading || "Get the Cart2Class Mobile App"}
+                </h3>
+                <p className="text-xs leading-5 text-slate-600">
+                  {formData.appMarketingSubtitle ||
+                    "Scan grocery barcodes, practice phonics and reading aloud, and earn classroom stars."}
+                </p>
+                <div className="pt-1">
+                  <AppDownloadButtons
+                    appStoreUrl={formData.appStoreUrl}
+                    playStoreUrl={formData.playStoreUrl}
+                    unpublishedTitle={formData.appUnpublishedTitle}
+                    unpublishedMessage={formData.appUnpublishedMessage}
+                    size="sm"
+                    align="center"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] leading-4 text-slate-500">
+                Tip: Click either preview button above to test the live store redirect or the unpublished popup message. Remember to click{" "}
+                <strong className="text-[#0F1F38]">Save Changes</strong> to publish globally.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 4: PDF Export & Badges Settings */}
       {activeTab === "pdf" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-6">
+        <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-6">
           <div>
-            <h2 className="text-sm font-bold text-[#0F1F38]">
+            <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
               PDF Generation & Printing Parameters
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-1 text-[13px] leading-5 text-slate-500">
               Configure paper layout, header titles, scissor cut guides, and token security notices.
             </p>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 Default Paper Layout
               </label>
               <select
@@ -1301,7 +1570,7 @@ export function AdminSettingsView({
                 onChange={(e) =>
                   updateField("pdfPaperFormat", e.target.value as "a4" | "letter")
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               >
                 <option value="a4">Standard A4 (210 × 297 mm)</option>
                 <option value="letter">US Letter (8.5 × 11.0 in)</option>
@@ -1309,7 +1578,7 @@ export function AdminSettingsView({
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 Token ID Format on Badges
               </label>
               <select
@@ -1320,7 +1589,7 @@ export function AdminSettingsView({
                     e.target.value as "short" | "full" | "masked"
                   )
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               >
                 <option value="short">Short 8-Character Reference (Recommended)</option>
                 <option value="full">Full Cryptographic UUID</option>
@@ -1329,7 +1598,7 @@ export function AdminSettingsView({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 PDF Top Header Title
               </label>
               <input
@@ -1337,12 +1606,12 @@ export function AdminSettingsView({
                 value={formData.pdfHeaderTitle}
                 onChange={(e) => updateField("pdfHeaderTitle", e.target.value)}
                 placeholder="e.g. CART2CLASS LEARNING NETWORK"
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 PDF Top Header Subtitle
               </label>
               <input
@@ -1352,12 +1621,12 @@ export function AdminSettingsView({
                   updateField("pdfHeaderSubtitle", e.target.value)
                 }
                 placeholder="e.g. A.L.M.A. Verified Official Educational Credential"
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 Footer Compliance Notice
               </label>
               <input
@@ -1366,7 +1635,7 @@ export function AdminSettingsView({
                 onChange={(e) =>
                   updateField("pdfComplianceNotice", e.target.value)
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               />
             </div>
 
@@ -1411,19 +1680,19 @@ export function AdminSettingsView({
 
       {/* Tab 3: Program Rules */}
       {activeTab === "governance" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-6">
+        <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-6">
           <div>
-            <h2 className="text-sm font-bold text-[#0F1F38]">
+            <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
               Academic & Family Governance Policies
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-1 text-[13px] leading-5 text-slate-500">
               Control enrollment limits, parent invite linking, and student QR rotation.
             </p>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 Active School Year
               </label>
               <input
@@ -1431,12 +1700,12 @@ export function AdminSettingsView({
                 value={formData.schoolYear}
                 onChange={(e) => updateField("schoolYear", e.target.value)}
                 placeholder="2026–2027"
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 Max Learners Per Classroom
               </label>
               <input
@@ -1447,12 +1716,12 @@ export function AdminSettingsView({
                 onChange={(e) =>
                   updateField("maxStudentsPerClass", Number(e.target.value))
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 Student QR Code Expiry & Rotation Policy
               </label>
               <select
@@ -1463,7 +1732,7 @@ export function AdminSettingsView({
                     e.target.value as PortalSettings["qrCodeExpiryPolicy"]
                   )
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               >
                 <option value="school_year">Active for Full School Year (Recommended)</option>
                 <option value="90_days">Quarterly Renewal (Every 90 Days)</option>
@@ -1496,19 +1765,19 @@ export function AdminSettingsView({
 
       {/* Tab 4: Store Policies */}
       {activeTab === "stores" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-6">
+        <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-6">
           <div>
-            <h2 className="text-sm font-bold text-[#0F1F38]">
+            <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
               Grocery Partner & Check-In Sign Rules
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-1 text-[13px] leading-5 text-slate-500">
               Manage storefront entrance sign rotation and per-visit reward limits.
             </p>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 Check-In Code Rotation Schedule
               </label>
               <select
@@ -1519,7 +1788,7 @@ export function AdminSettingsView({
                     e.target.value as PortalSettings["storeCheckinFrequency"]
                   )
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               >
                 <option value="monthly">Monthly Check-In Sign Rotation</option>
                 <option value="weekly">Weekly Rotation (High Security)</option>
@@ -1528,7 +1797,7 @@ export function AdminSettingsView({
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-[13px] font-semibold text-slate-700">
                 Max Stars per Grocery Trip
               </label>
               <input
@@ -1539,7 +1808,7 @@ export function AdminSettingsView({
                 onChange={(e) =>
                   updateField("maxStarsPerVisit", Number(e.target.value))
                 }
-                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:outline-hidden"
+                className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-[#0F1F38] focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               />
             </div>
           </div>
@@ -1635,7 +1904,7 @@ export function AdminSettingsView({
                 value={wipeConfirmText}
                 onChange={(e) => setWipeConfirmText(e.target.value)}
                 placeholder="RESET ALL DATA"
-                className="h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm font-mono font-semibold text-rose-900 focus:border-rose-500 focus:outline-hidden"
+                className="h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm font-mono font-semibold text-rose-900 focus:border-rose-500 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 hover:border-slate-300 transition"
               />
               <Button
                 type="button"

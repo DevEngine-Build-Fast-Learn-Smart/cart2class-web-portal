@@ -3,6 +3,11 @@ import crypto from "crypto";
 
 import { assignedMission, StudentMissionError } from "@/lib/student-mission";
 import { requireStudentSession, StudentSessionError } from "@/lib/student-session";
+import {
+  createPortalNotifications,
+  getClassTeacherIds,
+  getStudentParentIds,
+} from "@/lib/notifications/portal-events";
 
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" &&
@@ -74,6 +79,38 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    // Notify class teacher(s) and linked parent(s) about new reading recording
+    const { data: stuRow } = await supabase
+      .from("students")
+      .select("first_name,last_initial,class_id")
+      .eq("id", session.student_id)
+      .maybeSingle();
+    const stuName = stuRow ? `${stuRow.first_name} ${stuRow.last_initial ?? ""}`.trim() : "A student";
+    const [teacherIds, parentIds] = await Promise.all([
+      getClassTeacherIds(stuRow?.class_id),
+      getStudentParentIds(session.student_id),
+    ]);
+    await createPortalNotifications({
+      recipientIds: teacherIds,
+      type: "recording_submitted",
+      title: "New Reading Recording",
+      body: `${stuName} submitted a reading recording waiting for your review.`,
+      senderName: stuName,
+      senderRole: "student",
+      targetLabel: "Reading Reviews",
+      payload: { recording_id: recording.id, student_id: session.student_id },
+    });
+    await createPortalNotifications({
+      recipientIds: parentIds,
+      type: "recording_submitted",
+      title: "Reading Recording Submitted",
+      body: `${stuName} recorded their reading passage. It will be playable once the teacher approves it.`,
+      senderName: stuName,
+      senderRole: "student",
+      targetLabel: stuName,
+      payload: { recording_id: recording.id, student_id: session.student_id },
+    });
 
     return NextResponse.json({
       recordingId: recording.id,

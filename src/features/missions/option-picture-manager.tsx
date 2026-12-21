@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Upload, Link2, Image as ImageIcon, CheckCircle2, Trash2, Plus, X } from "lucide-react";
+import { useState, useEffect, useId } from "react";
+import { Upload, Link2, Image as ImageIcon, CheckCircle2, Trash2, Plus, X, Loader2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadOptionImage } from "@/features/dashboard/mission-builder-actions";
+import { compressImage } from "@/lib/utils/image-compression";
 
 type OptionItem = {
   id: string;
@@ -20,17 +21,25 @@ export function OptionPictureManager({
   initialOptionImages = {},
   initialCorrect = "",
   mediaAssets = [],
-  missionId = "general"
+  missionId = "general",
+  placeholderHints: placeholderHintsProp,
+  helpText = "Type each answer. A photo is optional, but pictures help early readers."
 }: {
+  /** Example text shown in each empty choice box, e.g. ["e.g. $1.00", "e.g. $2.00"]. */
+  placeholderHints?: string[];
+  /** One-line guidance shown above the choices. */
+  helpText?: string;
   initialOptions?: string[];
   initialOptionImages?: Record<string, string>;
   initialCorrect?: string;
   mediaAssets?: Row[];
   missionId?: string;
 }) {
+  // Stable across server and client render (Date.now() caused hydration mismatches).
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const buildItems = (opts: string[], imgs: Record<string, string>) =>
     (opts.length > 0 ? opts : DEFAULT_EMPTY_OPTIONS).map((opt, idx) => ({
-      id: `opt-${idx}-${Date.now()}`,
+      id: `opt-${uid}-${idx}`,
       label: opt,
       imageUrl: opt ? imgs[opt] || "" : ""
     }));
@@ -49,6 +58,22 @@ export function OptionPictureManager({
   );
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
   const [showUrlInputIdx, setShowUrlInputIdx] = useState<number | null>(null);
+  const [showLibraryIdx, setShowLibraryIdx] = useState<number | null>(null);
+  const [sharedAssets, setSharedAssets] = useState<{ id: string; url: string; label: string }[]>([]);
+  const [loadingShared, setLoadingShared] = useState(false);
+
+  const loadSharedAssets = async () => {
+    setLoadingShared(true);
+    try {
+      const res = await fetch("/api/mission-assets", { cache: "no-store" });
+      const data = await res.json();
+      if (Array.isArray(data?.assets)) setSharedAssets(data.assets);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingShared(false);
+    }
+  };
 
   useEffect(() => {
     setItems(buildItems(initialOptions, initialOptionImages));
@@ -68,10 +93,11 @@ export function OptionPictureManager({
   };
 
   const handleFileUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = e.target.files?.[0];
+    if (!picked) return;
 
     setUploadingIdx(index);
+    const file = await compressImage(picked, { maxDimension: 1200 });
     const fd = new FormData();
     fd.append("file", file);
     fd.append("missionId", missionId);
@@ -121,18 +147,22 @@ export function OptionPictureManager({
       a.asset_path?.endsWith(".png")
   );
 
-  const placeholderHints = ["e.g. banana", "e.g. apple", "e.g. carrot", "e.g. milk"];
+  const placeholderHints = placeholderHintsProp ?? ["e.g. banana", "e.g. apple", "e.g. carrot", "e.g. milk"];
 
   return (
     <div className="space-y-2.5 rounded-xl border border-slate-200/90 bg-[#FAFBFD] p-3">
       <input type="hidden" name="options" value={optionsList.join(", ")} />
+      <input type="hidden" name="optionsJson" value={JSON.stringify(optionsList)} />
       <input type="hidden" name="optionImagesJson" value={JSON.stringify(optionImagesMap)} />
       <input type="hidden" name="correct" value={correctValue} />
 
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Answer Choices
-        </h4>
+        <div className="min-w-0">
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Answer Choices
+          </h4>
+          {helpText && <p className="mt-0.5 text-[11px] font-normal text-slate-500">{helpText}</p>}
+        </div>
         <Button
           type="button"
           variant="secondary"
@@ -184,10 +214,11 @@ export function OptionPictureManager({
                     <label
                       htmlFor={`file-upload-${item.id}`}
                       className="grid cursor-pointer place-items-center p-1 text-center text-slate-400 hover:text-brand"
-                      title="Upload picture"
+                      title="Upload a picture (optional)"
                     >
                       <ImageIcon className="h-5 w-5" />
-                      <span className="mt-0.5 text-[10px] font-semibold">Photo</span>
+                      <span className="mt-0.5 text-[10px] font-semibold leading-tight">Photo</span>
+                      <span className="text-[9px] font-medium leading-tight text-slate-400">optional</span>
                     </label>
                   )}
                 </div>
@@ -243,23 +274,79 @@ export function OptionPictureManager({
                       <Link2 className="h-3 w-3" /> Link
                     </button>
 
-                    {imageAssets.length > 0 && (
-                      <select
-                        onChange={(e) => {
-                          if (e.target.value) handleImageUrlChange(idx, e.target.value);
-                        }}
-                        className="cursor-pointer rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200"
-                        defaultValue=""
-                      >
-                        <option value="" disabled>Library</option>
-                        {imageAssets.map((asset) => (
-                          <option key={asset.id} value={asset.cdn_url || asset.asset_path}>
-                            {asset.file_name || asset.asset_path}
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = showLibraryIdx === idx ? null : idx;
+                        setShowLibraryIdx(next);
+                        if (next !== null && sharedAssets.length === 0) loadSharedAssets();
+                      }}
+                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold transition ${
+                        showLibraryIdx === idx
+                          ? "bg-navy text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      <ImageIcon className="h-3 w-3" /> Library
+                    </button>
                   </div>
+
+                  {showLibraryIdx === idx && (
+                    <div className="rounded-lg border border-slate-200 bg-white p-2">
+                      {loadingShared ? (
+                        <div className="flex items-center gap-1.5 py-2 text-[11px] text-slate-500">
+                          <Loader2 className="h-3 w-3 animate-spin text-brand" /> Loading library...
+                        </div>
+                      ) : (() => {
+                        const merged = [
+                          ...sharedAssets,
+                          ...imageAssets
+                            .map((a) => ({
+                              id: String(a.id),
+                              url: String(a.cdn_url || a.asset_path || ""),
+                              label: String(a.file_name || "Image"),
+                            }))
+                            .filter((a) => a.url && !sharedAssets.some((s) => s.url === a.url)),
+                        ];
+                        if (merged.length === 0) {
+                          return (
+                            <p className="py-1.5 text-[11px] text-slate-500">
+                              No images in library yet. Upload images in Library first.
+                            </p>
+                          );
+                        }
+                        return (
+                          <div className="grid grid-cols-5 gap-1.5 max-h-28 overflow-y-auto">
+                            {merged.map((asset) => {
+                              const picked = item.imageUrl === asset.url;
+                              return (
+                                <button
+                                  key={asset.id}
+                                  type="button"
+                                  title={asset.label}
+                                  onClick={() => {
+                                    handleImageUrlChange(idx, asset.url);
+                                    setShowLibraryIdx(null);
+                                  }}
+                                  className={`relative aspect-square overflow-hidden rounded-md border-2 transition ${
+                                    picked ? "border-brand ring-1 ring-brand/30" : "border-slate-200 hover:border-slate-400"
+                                  }`}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={asset.url} alt={asset.label} className="h-full w-full object-cover" />
+                                  {picked && (
+                                    <span className="absolute right-0.5 top-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-brand text-white">
+                                      <Check className="h-2 w-2" />
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
 
                   {showUrlInputIdx === idx && (
                     <input

@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Upload, Link2, X, Image as ImageIcon, AlertCircle } from "lucide-react";
+import { Upload, Link2, X, Image as ImageIcon, AlertCircle, Loader2, Check } from "lucide-react";
+import { compressImage, replaceInputFile } from "@/lib/utils/image-compression";
+
+type LibraryAssetItem = { id: string; url: string; label: string };
 
 interface ImageUploadFieldProps {
   label?: string;
@@ -20,23 +23,39 @@ export function ImageUploadField({
   shape = "circle",
   helpText = "Optional · Maximum size 5MB"
 }: ImageUploadFieldProps) {
-  const [tab, setTab] = useState<"file" | "url">("file");
+  const [tab, setTab] = useState<"file" | "library" | "url">("file");
   const [previewUrl, setPreviewUrl] = useState<string | null>(initialUrl || null);
   const [urlInput, setUrlInput] = useState<string>(initialUrl || "");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [libraryAssets, setLibraryAssets] = useState<LibraryAssetItem[]>([]);
+  const [loadingLibrary, setLoadingLibrary] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (initialUrl) {
-      setPreviewUrl(initialUrl);
-      setUrlInput(initialUrl);
-    }
+    setPreviewUrl(initialUrl || null);
+    setUrlInput(initialUrl || "");
   }, [initialUrl]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const loadLibrary = async () => {
+    setLoadingLibrary(true);
+    try {
+      const res = await fetch("/api/mission-assets", { cache: "no-store" });
+      const data = await res.json();
+      if (Array.isArray(data?.assets)) setLibraryAssets(data.assets);
+    } catch {
+      setErrorMsg("Could not load shared image library.");
+    } finally {
+      setLoadingLibrary(false);
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMsg(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const input = e.target;
+    const picked = input.files?.[0];
+    if (!picked) return;
+    const file = await compressImage(picked, { maxDimension: 1600 });
+    if (file !== picked) replaceInputFile(input, file);
 
     // 5MB limit
     if (file.size > 5 * 1024 * 1024) {
@@ -115,7 +134,7 @@ export function ImageUploadField({
         {/* Upload Mode Selector & Inputs */}
         <div className="flex-1 space-y-2">
           {/* Tabs */}
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => {
@@ -129,6 +148,21 @@ export function ImageUploadField({
               }`}
             >
               <Upload className="h-3 w-3" /> Upload File
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("library");
+                setErrorMsg(null);
+                if (libraryAssets.length === 0) loadLibrary();
+              }}
+              className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-bold transition ${
+                tab === "library"
+                  ? "bg-navy text-white shadow-xs"
+                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              <ImageIcon className="h-3 w-3" /> Library
             </button>
             <button
               type="button"
@@ -159,6 +193,52 @@ export function ImageUploadField({
               />
               {/* Also preserve URL if already set */}
               <input type="hidden" name={urlInputName} value={urlInput} />
+            </div>
+          )}
+
+          {/* Mode: Shared Library */}
+          {tab === "library" && (
+            <div>
+              <input type="hidden" name={urlInputName} value={urlInput} />
+              {loadingLibrary ? (
+                <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-3 text-xs text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" /> Loading library...
+                </div>
+              ) : libraryAssets.length === 0 ? (
+                <p className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-500">
+                  No images in library yet. Upload images in Library or via Upload File.
+                </p>
+              ) : (
+                <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-36 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
+                  {libraryAssets.map((asset) => {
+                    const selected = urlInput === asset.url;
+                    return (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        title={asset.label}
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setUrlInput(asset.url);
+                          setPreviewUrl(asset.url);
+                          if (fileInputRef.current) fileInputRef.current.value = "";
+                        }}
+                        className={`relative aspect-square overflow-hidden rounded-md border-2 transition ${
+                          selected ? "border-brand ring-2 ring-brand/25" : "border-slate-200 hover:border-slate-400"
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={asset.url} alt={asset.label} className="h-full w-full object-cover" />
+                        {selected && (
+                          <span className="absolute right-0.5 top-0.5 grid h-4 w-4 place-items-center rounded-full bg-brand text-white">
+                            <Check className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

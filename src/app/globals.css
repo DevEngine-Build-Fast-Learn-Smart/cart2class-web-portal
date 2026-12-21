@@ -82,7 +82,8 @@
 }
 
 @media (min-width: 1024px) {
-  .page-shell h1 { font-size: 2.5rem; line-height: 1.12; }
-  .page-shell h2 { font-size: 1.2rem; line-height: 1.35; }
+  /* :where() keeps these as defaults only, so a heading's own text-* class wins. */
+  :where(.page-shell h1) { font-size: 2rem; line-height: 1.15; }
+  :where(.page-shell h2) { font-size: 1.2rem; line-height: 1.35; }
   .page-shell .text-sm { font-size: 0.95rem; line-height: 1.55; }
 }

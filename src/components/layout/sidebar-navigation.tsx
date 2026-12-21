@@ -69,7 +69,6 @@ const navGroups: Record<Role, NavigationGroup[]> = {
       items: [
         { name: "Overview", href: "/store", icon: LineChart },
         { name: "Check-in QR", href: "/store/check-in", icon: QrCode },
-        { name: "QR & Barcodes", href: "/store/barcodes", icon: Barcode },
         { name: "Products", href: "/store/products", icon: LibraryBig },
         { name: "Library", href: "/store/assets", icon: Images },
         { name: "Class participation", href: "/store/participation", icon: UsersRound },

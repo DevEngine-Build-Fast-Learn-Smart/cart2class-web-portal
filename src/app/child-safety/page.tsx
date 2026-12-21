@@ -1,2 +1,7 @@
-import { PolicyPage } from "@/components/public/policy-page";
-export default function ChildSafetyPage() { return <PolicyPage slug="child-safety" />; }
+import { PolicyPage, policyMetadata } from "@/components/public/policy-page";
+
+export const generateMetadata = () => policyMetadata("child-safety");
+
+export default function ChildSafetyPage() {
+  return <PolicyPage slug="child-safety" />;
+}

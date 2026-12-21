@@ -14,6 +14,12 @@ import {
   MapPin,
   Mic,
   Activity as ActivityIcon,
+  ArrowUpRight,
+  QrCode,
+  Gift,
+  Star,
+  CalendarDays,
+  type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AudioPlayer } from "@/components/ui/audio-player";
@@ -25,6 +31,144 @@ const metricStyle = {
   teal: { icon: UsersRound, box: "bg-emerald-50 text-emerald-700" },
   amber: { icon: Trophy, box: "bg-amber-50 text-amber-600" },
 } as const;
+
+const metricIcons: Record<string, LucideIcon> = {
+  "Partner Schools": School,
+  "Active Classes": GraduationCap,
+  "Enrolled Students": UsersRound,
+  "Review Queue": ClipboardCheck,
+  "My Students": UsersRound,
+  "Missions Assigned": ClipboardCheck,
+  "Reading Reviews": Mic,
+  "Attempts Synced": CheckCircle2,
+  "Linked Children": UsersRound,
+  "Missions Completed": CheckCircle2,
+  "Stars Earned": Star,
+  "Active Missions": ClipboardCheck,
+  "Learner Scans": QrCode,
+  "Partner Classes": GraduationCap,
+  "Active Goals": Star,
+  "Rewards Ready": Gift,
+};
+
+const metricLinks: Partial<Record<Role, Record<string, string>>> = {
+  admin: {
+    "Partner Schools": "/admin/schools",
+    "Active Classes": "/admin/classes",
+    "Enrolled Students": "/admin/students",
+    "Review Queue": "/admin/reviews",
+  },
+  teacher: {
+    "My Students": "/teacher/students",
+    "Missions Assigned": "/teacher/missions",
+    "Reading Reviews": "/teacher/recordings",
+  },
+  parent: {
+    "Linked Children": "/parent/children",
+    "Missions Completed": "/parent/progress",
+    "Stars Earned": "/parent/leaderboard",
+    "Active Missions": "/parent/progress",
+  },
+  store: {
+    "Learner Scans": "/store/participation",
+    "Partner Classes": "/store/participation",
+    "Active Goals": "/store/rewards",
+    "Rewards Ready": "/store/rewards",
+  },
+};
+
+function Panel({
+  title,
+  count,
+  href,
+  linkLabel,
+  children,
+}: {
+  title: string;
+  count?: number;
+  href: string;
+  linkLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">{title}</h2>
+          {count !== undefined && (
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+              {count}
+            </span>
+          )}
+        </div>
+        <Link
+          href={href}
+          className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
+        >
+          {linkLabel} <ChevronRight className="h-4 w-4" />
+        </Link>
+      </div>
+      <div className="flex-1 px-5 py-4">{children}</div>
+    </section>
+  );
+}
+
+function EmptyPanel({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
+  return (
+    <div className="flex h-full min-h-[9rem] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-6 text-center">
+      <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+        <Icon className="h-5 w-5" />
+      </span>
+      <p className="mt-3 text-sm font-semibold text-[#0F1F38]">{title}</p>
+      <p className="mt-0.5 text-xs text-slate-500">{body}</p>
+    </div>
+  );
+}
+
+function EntityRow({
+  name,
+  meta,
+  metaIcon: MetaIcon,
+  tile,
+  active,
+}: {
+  name: string;
+  meta: string;
+  metaIcon: LucideIcon;
+  tile: string;
+  active: boolean;
+}) {
+  const initials = String(name ?? "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+  return (
+    <li className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xs font-bold ${tile}`}>
+          {initials}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-[#0F1F38]">{name}</p>
+          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-slate-500">
+            <MetaIcon className="h-3 w-3 shrink-0 text-slate-400" />
+            <span className="truncate">{meta}</span>
+          </p>
+        </div>
+      </div>
+      <span
+        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+          active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+        }`}
+      >
+        <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-emerald-500" : "bg-slate-400"}`} />
+        {active ? "Active" : "Inactive"}
+      </span>
+    </li>
+  );
+}
 
 function formatActionLabel(action: string) {
   return action
@@ -48,50 +192,84 @@ export function DashboardView({
   extraData?: Record<string, any>;
 }) {
   const firstName = displayName.split(" ")[0];
+  const today = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+  const roleLabel: Record<string, string> = {
+    admin: "Administrator",
+    teacher: "Teacher portal",
+    parent: "Family portal",
+    store: "Store partner portal",
+  };
 
   return (
-    <main className="page-shell space-y-5">
-      {/* Clean Compact Greeting */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
+    <main className="page-shell space-y-6">
+      {/* Greeting */}
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="eyebrow capitalize">{role === "admin" ? "A.L.M.A. administrator" : `${role} portal`}</p>
-          <h1 className="mt-0.5 text-2xl font-black tracking-tight text-[#0F1F38]">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
+            {roleLabel[role] ?? role}
+          </p>
+          <h1 className="mt-1 text-[1.75rem] font-bold tracking-tight text-[#0F1F38]">
             Welcome back, {firstName}
           </h1>
+          {role === "admin" && (
+            <p className="mt-1 text-sm text-slate-500">
+              Here’s what’s happening across your learning program.
+            </p>
+          )}
         </div>
-      </div>
+        <p suppressHydrationWarning className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm">
+          <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
+          {today}
+        </p>
+      </header>
 
-      {/* Top 4 KPI Cards */}
-      <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      {/* KPI Cards */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((metric, idx) => {
           const tones = ["blue", "purple", "teal", "amber"] as const;
           const tone = metric.tone || tones[idx % 4];
           const cfg = metricStyle[tone] || metricStyle.blue;
-          const IconComponent = cfg.icon;
+          const IconComponent = metricIcons[metric.label] ?? cfg.icon;
+          const href = metricLinks[role]?.[metric.label];
 
-          return (
-            <article
-              key={metric.label}
-              className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  {metric.label}
+          const body = (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <span className={`grid h-10 w-10 place-items-center rounded-xl ${cfg.box}`}>
+                  <IconComponent className="h-5 w-5" />
                 </span>
-                <span
-                  className={`grid h-7 w-7 place-items-center rounded-lg ${cfg.box}`}
-                >
-                  <IconComponent className="h-3.5 w-3.5" />
-                </span>
+                {href && (
+                  <ArrowUpRight className="h-4 w-4 text-slate-300 transition group-hover:text-[#0F1F38]" />
+                )}
               </div>
-              <p className="mt-2 text-2xl font-black tracking-tight text-[#0F1F38]">
+              <p className="mt-4 text-3xl font-bold tracking-tight text-[#0F1F38]">
                 {metric.value}
               </p>
+              <p className="mt-1 text-sm font-semibold text-slate-700">{metric.label}</p>
               {metric.detail && (
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {metric.detail}
-                </p>
+                <p className="mt-0.5 text-xs text-slate-500">{metric.detail}</p>
               )}
+            </>
+          );
+
+          const cardClass =
+            "group block rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition";
+
+          return href ? (
+            <Link
+              key={metric.label}
+              href={href}
+              className={`${cardClass} hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md`}
+            >
+              {body}
+            </Link>
+          ) : (
+            <article key={metric.label} className={cardClass}>
+              {body}
             </article>
           );
         })}
@@ -107,194 +285,131 @@ export function DashboardView({
         const auditItems = (extraData.recentAudits ?? []).slice(0, 6);
 
         return (
-        <div className="grid gap-4 lg:grid-cols-2 items-start">
+        <div className="grid gap-4 lg:grid-cols-2">
           {/* Curriculum Review Queue */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-[#0F1F38] text-sm">Review Queue</h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                  {extraData.reviewQueue?.length ?? 0}
-                </span>
-              </div>
-              <Link
-                href="/admin/reviews"
-                className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-              >
-                View all <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
+          <Panel
+            title="Review Queue"
+            count={extraData.reviewQueue?.length ?? 0}
+            href="/admin/reviews"
+            linkLabel="View all"
+          >
             {reviewItems.length ? (
-              <div className="space-y-2">
+              <ul className="divide-y divide-slate-100">
                 {reviewItems.map((m: any) => (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-[#FAFBFD] px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-semibold text-[#0F1F38] text-xs block truncate">
-                        {m.title}
+                  <li key={m.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-700">
+                        <ClipboardCheck className="h-4 w-4" />
                       </span>
-                      <span className="text-[11px] text-slate-500">
-                        v{m.current_version} · {m.estimated_minutes} mins
-                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[#0F1F38]">{m.title}</p>
+                        <p className="text-xs text-slate-500">
+                          Version {m.current_version} · {m.estimated_minutes} min
+                        </p>
+                      </div>
                     </div>
                     <Link
                       href="/admin/reviews"
-                      className="shrink-0 rounded-md bg-[#0F2440] px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 transition"
+                      className="shrink-0 rounded-lg bg-[#0F2440] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
                     >
                       Review
                     </Link>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <div className="rounded-lg border border-slate-200/70 bg-[#FAFBFD] p-5 text-center">
-                <ClipboardCheck className="mx-auto h-5 w-5 text-emerald-600 mb-1" />
-                <p className="text-xs font-semibold text-[#0F1F38]">Queue is clear</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  No missions waiting for approval.
-                </p>
-              </div>
+              <EmptyPanel
+                icon={CheckCircle2}
+                title="You’re all caught up"
+                body="No missions are waiting for approval."
+              />
             )}
-          </section>
-
-          {/* Partner Schools */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-[#0F1F38] text-sm">Partner Schools</h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                  {extraData.schoolsList?.length ?? 0}
-                </span>
-              </div>
-              <Link
-                href="/admin/schools"
-                className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-              >
-                Manage <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            {schoolsItems.length ? (
-              <div className="space-y-2">
-                {schoolsItems.map((sc: any) => (
-                  <div
-                    key={sc.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-[#FAFBFD] px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-semibold text-[#0F1F38] text-xs block truncate">
-                        {sc.name}
-                      </span>
-                      <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 truncate">
-                        <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
-                        <span className="truncate">{sc.address || "—"}</span>
-                      </span>
-                    </div>
-                    <Badge tone={sc.is_active !== false ? "green" : "slate"}>
-                      {sc.is_active !== false ? "Active" : "Inactive"}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 py-4 text-center">No schools added yet.</p>
-            )}
-          </section>
-
-          {/* Partner Stores */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-[#0F1F38] text-sm">Partner Stores</h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                  {extraData.storesList?.length ?? 0}
-                </span>
-              </div>
-              <Link
-                href="/admin/stores"
-                className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-              >
-                Manage <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            {storesItems.length ? (
-              <div className="space-y-2">
-                {storesItems.map((st: any) => (
-                  <div
-                    key={st.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-[#FAFBFD] px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-semibold text-[#0F1F38] text-xs block truncate">
-                        {st.name}
-                      </span>
-                      <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 truncate">
-                        <Building2 className="h-3 w-3 shrink-0 text-slate-400" />
-                        <span className="truncate">
-                          {st.address || st.representative_name || "—"}
-                        </span>
-                      </span>
-                    </div>
-                    <Badge tone={st.is_active !== false ? "green" : "slate"}>
-                      {st.is_active !== false ? "Active" : "Inactive"}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 py-4 text-center">No partner stores yet.</p>
-            )}
-          </section>
+          </Panel>
 
           {/* Recent Audit Activity */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h2 className="font-bold text-[#0F1F38] text-sm">Recent Activity</h2>
-              <Link
-                href="/admin/audit-logs"
-                className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-              >
-                Audit logs <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
+          <Panel title="Recent Activity" href="/admin/audit-logs" linkLabel="Audit logs">
             {auditItems.length ? (
-              <div className="divide-y divide-slate-100">
+              <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[15px] before:top-2 before:w-px before:bg-slate-200">
                 {auditItems.map((log: any) => (
-                  <div
-                    key={log.id}
-                    className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0 text-xs"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ActivityIcon className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      <span className="font-semibold text-[#0F1F38] truncate">
-                        {formatActionLabel(String(log.action ?? "Activity"))}
-                      </span>
-                      {log.entity_type && (
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold capitalize text-slate-500 shrink-0">
-                          {String(log.entity_type).replace(/_/g, " ")}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-slate-400 shrink-0">
-                      {new Date(log.created_at).toLocaleDateString([], {
-                        month: "short",
-                        day: "numeric",
-                      })}
+                  <li key={log.id} className="relative flex items-center gap-3">
+                    <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-500">
+                      <ActivityIcon className="h-3.5 w-3.5" />
                     </span>
-                  </div>
+                    <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-[#0F1F38]">
+                          {formatActionLabel(String(log.action ?? "Activity"))}
+                        </span>
+                        {log.entity_type && (
+                          <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium capitalize text-slate-500">
+                            {String(log.entity_type).replace(/_/g, " ")}
+                          </span>
+                        )}
+                      </div>
+                      <time className="shrink-0 text-xs text-slate-400">
+                        {new Date(log.created_at).toLocaleDateString([], {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </time>
+                    </div>
+                  </li>
                 ))}
-              </div>
+              </ol>
             ) : (
-              <p className="text-xs text-slate-500 py-4 text-center">
-                No recent activity recorded.
-              </p>
+              <EmptyPanel icon={ActivityIcon} title="No activity yet" body="Actions across the portal will appear here." />
             )}
-          </section>
+          </Panel>
+
+          {/* Partner Schools */}
+          <Panel
+            title="Partner Schools"
+            count={extraData.schoolsList?.length ?? 0}
+            href="/admin/schools"
+            linkLabel="Manage"
+          >
+            {schoolsItems.length ? (
+              <ul className="divide-y divide-slate-100">
+                {schoolsItems.map((sc: any) => (
+                  <EntityRow
+                    key={sc.id}
+                    name={sc.name}
+                    meta={sc.address || "No address on file"}
+                    metaIcon={MapPin}
+                    tile="bg-blue-50 text-blue-700"
+                    active={sc.is_active !== false}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <EmptyPanel icon={School} title="No schools yet" body="Add a partner school to get started." />
+            )}
+          </Panel>
+
+          {/* Partner Stores */}
+          <Panel
+            title="Partner Stores"
+            count={extraData.storesList?.length ?? 0}
+            href="/admin/stores"
+            linkLabel="Manage"
+          >
+            {storesItems.length ? (
+              <ul className="divide-y divide-slate-100">
+                {storesItems.map((st: any) => (
+                  <EntityRow
+                    key={st.id}
+                    name={st.name}
+                    meta={st.address || st.representative_name || "No address on file"}
+                    metaIcon={Building2}
+                    tile="bg-emerald-50 text-emerald-700"
+                    active={st.is_active !== false}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <EmptyPanel icon={Building2} title="No partner stores yet" body="Add a grocery partner to enable store check-ins." />
+            )}
+          </Panel>
         </div>
         );
       })()}
@@ -308,173 +423,160 @@ export function DashboardView({
         const missionItems = (extraData.activeMissions ?? []).slice(0, 5);
 
         return (
-        <div className="grid gap-4 lg:grid-cols-2 items-start">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           {/* Pending Reading Reviews */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-[#0F1F38] text-sm">
-                  Pending Reading Reviews
-                </h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                  {extraData.pendingRecordings?.length ?? 0}
-                </span>
-              </div>
-              <Link
-                href="/teacher/recordings"
-                className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-              >
-                View all <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
+          <Panel
+            title="Pending Reading Reviews"
+            count={extraData.pendingRecordings?.length ?? 0}
+            href="/teacher/recordings"
+            linkLabel="View all"
+          >
             {pendingItems.length ? (
-              <div className="space-y-2.5">
-                {pendingItems.map((rec: any) => (
-                  <div
-                    key={rec.id}
-                    className="rounded-lg border border-slate-200/80 bg-[#FAFBFD] p-3 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#0F1F38] text-xs">
-                        {rec.students?.first_name || "Student"}{" "}
-                        {rec.students?.last_initial || ""}
-                      </span>
-                      <Badge tone="amber">Pending</Badge>
-                    </div>
-                    <AudioPlayer
-                      src={rec.playback_url || "/sample-reading-recording.wav"}
-                      title="Reading Recording"
-                    />
-                  </div>
-                ))}
-              </div>
+              <ul className="divide-y divide-slate-100">
+                {pendingItems.map((rec: any) => {
+                  const first = rec.students?.first_name || "Student";
+                  const last = rec.students?.last_initial || "";
+                  return (
+                    <li key={rec.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-50 text-xs font-bold text-violet-700">
+                            {`${first[0] ?? ""}${last[0] ?? ""}`.toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[#0F1F38]">
+                              {first} {last}
+                            </p>
+                            <p className="flex items-center gap-1 text-xs text-slate-500">
+                              <Mic className="h-3 w-3 text-slate-400" />
+                              {rec.recorded_at
+                                ? `Recorded ${new Date(rec.recorded_at).toLocaleDateString([], { month: "short", day: "numeric" })}`
+                                : "Reading recording"}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                            Pending
+                          </span>
+                          <Link
+                            href="/teacher/recordings"
+                            className="rounded-lg bg-[#0F2440] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                          >
+                            Review
+                          </Link>
+                        </div>
+                      </div>
+                      <AudioPlayer
+                        compact
+                        src={rec.playback_url || "/sample-reading-recording.wav"}
+                        title="Reading Recording"
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
             ) : (
-              <div className="rounded-lg border border-slate-200/70 bg-[#FAFBFD] p-5 text-center">
-                <CheckCircle2 className="mx-auto h-5 w-5 text-emerald-600 mb-1" />
-                <p className="text-xs font-semibold text-[#0F1F38]">All caught up</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  No pending recordings.
-                </p>
-              </div>
+              <EmptyPanel
+                icon={CheckCircle2}
+                title="You’re all caught up"
+                body="No reading recordings are waiting for review."
+              />
             )}
-          </section>
+          </Panel>
 
           {/* Class Star Goals & Active Missions */}
-          <div className="space-y-4">
-            <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <h2 className="font-bold text-[#0F1F38] text-sm">
-                    Classroom Star Goals
-                  </h2>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                    {extraData.teacherRewards?.length ?? 0}
-                  </span>
-                </div>
-                <Link
-                  href="/teacher/classes"
-                  className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-                >
-                  Classes <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-
+          <div className="grid gap-4">
+            <Panel
+              title="Classroom Star Goals"
+              count={extraData.teacherRewards?.length ?? 0}
+              href="/teacher/classes"
+              linkLabel="Classes"
+            >
               {rewardItems.length ? (
-                <div className="space-y-2.5">
+                <ul className="space-y-5">
                   {rewardItems.map((rw: any) => {
-                    const pct = Math.round(
-                      Math.min(
-                        100,
-                        ((rw.current_stars || 0) / (rw.target_stars || 100)) *
-                          100
-                      )
-                    );
+                    const target = rw.target_stars || 100;
+                    const current = rw.current_stars || 0;
+                    const pct = Math.round(Math.min(100, (current / target) * 100));
                     return (
-                      <div
-                        key={rw.id}
-                        className="rounded-lg border border-slate-200/80 bg-[#FAFBFD] p-3 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
+                      <li key={rw.id}>
+                        <div className="flex items-end justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="font-semibold text-[#0F1F38] text-xs truncate">
-                              {rw.title}
-                            </p>
+                            <p className="truncate text-sm font-semibold text-[#0F1F38]">{rw.title}</p>
                             {rw.classes?.name && (
-                              <p className="text-[11px] text-slate-500 truncate">
-                                {rw.classes.name}
-                              </p>
+                              <p className="truncate text-xs text-slate-500">{rw.classes.name}</p>
                             )}
                           </div>
-                          <span className="font-bold text-amber-600 text-xs shrink-0">
-                            {rw.current_stars} / {rw.target_stars} ★
-                          </span>
+                          <p className="flex shrink-0 items-center gap-1 text-sm font-bold text-[#0F1F38]">
+                            <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                            {current}
+                            <span className="font-medium text-slate-400">/ {target}</span>
+                          </p>
                         </div>
-                        <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className="bg-blue-600 h-1.5 rounded-full transition-all"
-                            style={{ width: `${pct}%` }}
-                          />
+                        <div className="mt-2.5 flex items-center gap-3">
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-9 text-right text-xs font-semibold text-slate-500">{pct}%</span>
                         </div>
-                      </div>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               ) : (
-                <p className="text-xs text-slate-500 py-4 text-center">
-                  No active class star goals.
-                </p>
+                <EmptyPanel icon={Star} title="No star goals yet" body="Set a class reward goal from Classes." />
               )}
-            </section>
+            </Panel>
 
-            <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <h2 className="font-bold text-[#0F1F38] text-sm">
-                    Active Missions
-                  </h2>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                    {extraData.activeMissions?.length ?? 0}
-                  </span>
-                </div>
-                <Link
-                  href="/teacher/missions"
-                  className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-                >
-                  Manage <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-
+            <Panel
+              title="Active Missions"
+              count={extraData.activeMissions?.length ?? 0}
+              href="/teacher/missions"
+              linkLabel="Manage"
+            >
               {missionItems.length ? (
-                <div className="space-y-2">
-                  {missionItems.map((item: any) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-[#FAFBFD] px-3.5 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold text-[#0F1F38] text-xs truncate">
-                          {item.mission?.title || "Assigned Mission"}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {item.class?.name || "Classroom"} ·{" "}
-                          {item.mission?.estimated_minutes || 12} min
-                        </p>
-                      </div>
-                      <Badge
-                        tone={item.status === "completed" ? "green" : "blue"}
-                      >
-                        {item.status}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
+                <ul className="divide-y divide-slate-100">
+                  {missionItems.map((item: any) => {
+                    const done = item.status === "completed";
+                    return (
+                      <li key={item.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700">
+                            <ClipboardCheck className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[#0F1F38]">
+                              {item.mission?.title || "Assigned Mission"}
+                            </p>
+                            <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                              {item.class?.name || "Classroom"}
+                              <span className="text-slate-300">·</span>
+                              <Clock className="h-3 w-3 text-slate-400" />
+                              {item.mission?.estimated_minutes || 12} min
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
+                            done ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"
+                          }`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${done ? "bg-emerald-500" : "bg-blue-500"}`} />
+                          {String(item.status ?? "active").replace(/_/g, " ")}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               ) : (
-                <p className="text-xs text-slate-500 py-4 text-center">
-                  No missions assigned yet.
-                </p>
+                <EmptyPanel icon={ClipboardCheck} title="No missions assigned yet" body="Build or assign a mission to your class." />
               )}
-            </section>
+            </Panel>
           </div>
         </div>
         );
@@ -486,123 +588,127 @@ export function DashboardView({
       {role === "parent" && (() => {
         const childItems = (extraData.children ?? []).slice(0, 5);
         const recItems = (extraData.recentRecordings ?? []).slice(0, 4);
+        const linkedTotal =
+          Number(metrics.find((m) => m.label === "Linked Children")?.value) ||
+          (extraData.children?.length ?? 0);
+        const childTiles = [
+          "bg-blue-50 text-blue-700",
+          "bg-violet-50 text-violet-700",
+          "bg-emerald-50 text-emerald-700",
+          "bg-amber-50 text-amber-700",
+          "bg-rose-50 text-rose-700",
+        ];
+        const statusMeta = (status: string) =>
+          status === "reviewed"
+            ? { label: "Approved", pill: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" }
+            : status === "retry_requested"
+              ? { label: "Try again", pill: "bg-rose-50 text-rose-700", dot: "bg-rose-500" }
+              : { label: "Awaiting teacher", pill: "bg-amber-50 text-amber-700", dot: "bg-amber-500" };
 
         return (
-        <div className="grid gap-4 lg:grid-cols-2 items-start">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           {/* Linked Children */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-[#0F1F38] text-sm">My Children</h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                  {extraData.children?.length ?? 0}
-                </span>
-              </div>
-              <Link
-                href="/parent/children"
-                className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-              >
-                View all <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
+          <Panel title="My Children" count={linkedTotal} href="/parent/children" linkLabel="View all">
             {childItems.length ? (
-              <div className="space-y-2">
-                {childItems.map((child: any) => (
-                  <Link
-                    key={child.id}
-                    href="/parent/children"
-                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-[#FAFBFD] px-3.5 py-2.5 hover:border-slate-300 hover:bg-white transition group"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 font-bold text-blue-700 text-xs">
-                        {child.first_name?.[0]}
-                        {child.last_initial ?? ""}
-                      </span>
-                      <div className="min-w-0">
-                        <span className="font-semibold text-[#0F1F38] text-xs block truncate">
-                          {child.first_name} {child.last_initial ?? ""}
+              <ul className="-mx-2 space-y-1">
+                {childItems.map((child: any, i: number) => (
+                  <li key={child.id}>
+                    <Link
+                      href="/parent/children"
+                      className="group flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-slate-50"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold ${childTiles[i % childTiles.length]}`}
+                        >
+                          {child.first_name?.[0]}
+                          {child.last_initial ?? ""}
                         </span>
-                        <span className="text-[11px] text-slate-500 block truncate">
-                          {child.classes?.name || "Classroom"} · Grade{" "}
-                          {child.grade_level === 0 ? "K" : child.grade_level}
-                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[#0F1F38]">
+                            {child.first_name} {child.last_initial ?? ""}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">
+                            {child.classes?.name || "Classroom"}
+                            <span className="mx-1 text-slate-300">·</span>
+                            Grade {child.grade_level === 0 ? "K" : child.grade_level}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-[#0F1F38] shrink-0" />
-                  </Link>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-[#0F1F38]" />
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <div className="rounded-lg border border-slate-200/70 bg-[#FAFBFD] p-5 text-center">
-                <p className="text-xs font-semibold text-[#0F1F38]">No linked children yet</p>
+              <div className="flex min-h-[9rem] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-6 text-center">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-blue-50 text-blue-600">
+                  <UsersRound className="h-5 w-5" />
+                </span>
+                <p className="mt-3 text-sm font-semibold text-[#0F1F38]">No linked children yet</p>
+                <p className="mt-0.5 text-xs text-slate-500">Use the invite code from your child’s teacher.</p>
                 <Link
                   href="/parent/children"
-                  className="mt-1.5 inline-block text-xs font-semibold text-blue-700 hover:underline"
+                  className="mt-3 rounded-lg bg-[#0F2440] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
                 >
-                  Link with invite code →
+                  Link a child
                 </Link>
               </div>
             )}
-          </section>
+          </Panel>
 
           {/* Recent Reading Recordings */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-[#0F1F38] text-sm">Recent Recordings</h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                  {extraData.recentRecordings?.length ?? 0}
-                </span>
-              </div>
-              <Link
-                href="/parent/recordings"
-                className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-              >
-                View all <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
+          <Panel title="Recent Recordings" href="/parent/recordings" linkLabel="View all">
             {recItems.length ? (
-              <div className="space-y-2.5">
-                {recItems.map((rec: any) => (
-                  <div
-                    key={rec.id}
-                    className="rounded-lg border border-slate-200/80 bg-[#FAFBFD] p-3 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#0F1F38]">
-                        {new Date(rec.recorded_at).toLocaleDateString([], {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </span>
-                      <Badge tone={rec.review_status === "reviewed" ? "green" : "amber"}>
-                        {rec.review_status}
-                      </Badge>
-                    </div>
-                    <AudioPlayer
-                      src={rec.playback_url || "/sample-reading-recording.wav"}
-                      title="Voice Recording"
-                    />
-                    {rec.reviewer_feedback && (
-                      <p className="text-xs text-slate-600 border-l-2 border-blue-200 pl-2.5">
-                        {rec.reviewer_feedback}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
+              <ul className="divide-y divide-slate-100">
+                {recItems.map((rec: any) => {
+                  const st = statusMeta(String(rec.review_status ?? "pending"));
+                  return (
+                    <li key={rec.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-700">
+                            <Mic className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#0F1F38]">Reading recording</p>
+                            <p className="text-xs text-slate-500">
+                              {new Date(rec.recorded_at).toLocaleDateString([], {
+                                weekday: "short",
+                                month: "short",
+                                day: "numeric",
+                              })}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${st.pill}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                          {st.label}
+                        </span>
+                      </div>
+                      <AudioPlayer
+                        compact
+                        src={rec.playback_url || "/sample-reading-recording.wav"}
+                        title="Voice Recording"
+                      />
+                      {rec.reviewer_feedback && (
+                        <div className="rounded-xl bg-blue-50/60 px-3.5 py-2.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700">
+                            Teacher feedback
+                          </p>
+                          <p className="mt-0.5 text-sm leading-6 text-slate-700">{rec.reviewer_feedback}</p>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             ) : (
-              <div className="rounded-lg border border-slate-200/70 bg-[#FAFBFD] p-5 text-center">
-                <Mic className="mx-auto h-5 w-5 text-slate-400 mb-1" />
-                <p className="text-xs font-semibold text-[#0F1F38]">No recordings yet</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Reading clips will appear here.
-                </p>
-              </div>
+              <EmptyPanel icon={Mic} title="No recordings yet" body="Your child’s reading clips will appear here." />
             )}
-          </section>
+          </Panel>
         </div>
         );
       })()}
@@ -612,133 +718,163 @@ export function DashboardView({
       {/* ================================================================= */}
       {role === "store" && (() => {
         const goalItems = (extraData.sponsoredGoals ?? []).slice(0, 4);
+        const info = extraData.storeInfo;
+        const branches: any[] = extraData.myStores ?? (info ? [info] : []);
+        const multiBranch = branches.length > 1;
+        const checkIns = activities.slice(0, 5);
+        const storeInitials = String(info?.name ?? "Store")
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w: string) => w[0]?.toUpperCase())
+          .join("");
 
         return (
-        <div className="grid gap-4 lg:grid-cols-2 items-start">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           {/* Store Branch Profile */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h2 className="font-bold text-[#0F1F38] text-sm">Store Branch</h2>
-              <Badge tone="green">Active Partner</Badge>
-            </div>
-
-            {extraData.storeInfo ? (
-              <div className="space-y-2 text-xs text-slate-600">
-                <p className="text-sm font-bold text-[#0F1F38]">
-                  {extraData.storeInfo.name}
-                </p>
-                <p className="flex items-center gap-2">
-                  <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate">{extraData.storeInfo.address || "—"}</span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate">
-                    {extraData.storeInfo.business_hours || "Standard hours"}
+          <Panel
+            title={multiBranch ? "Your Branches" : "Store Profile"}
+            count={multiBranch ? branches.length : undefined}
+            href="/store/profile"
+            linkLabel={multiBranch ? "Manage" : "Edit"}
+          >
+            {info ? (
+              <div>
+                {multiBranch ? (
+                  <ul className="divide-y divide-slate-100">
+                    {branches.map((b: any) => (
+                      <EntityRow
+                        key={b.id}
+                        name={b.name}
+                        meta={b.address || "No address on file"}
+                        metaIcon={MapPin}
+                        tile="bg-emerald-50 text-emerald-700"
+                        active
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                <>
+                <div className="flex items-center gap-4">
+                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-lg font-bold text-emerald-700 ring-1 ring-emerald-100">
+                    {storeInitials}
                   </span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <UsersRound className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate">
-                    Manager: {extraData.storeInfo.representative_name || "—"}
-                  </span>
-                </p>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 py-4 text-center">
-                No store profile linked yet.
-              </p>
-            )}
-
-            {activities.length > 0 && (
-              <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Recent Check-ins
-                </p>
-                {activities.slice(0, 4).map((act, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="font-medium text-[#0F1F38] truncate">
-                      {act.title}
-                    </span>
-                    <span className="text-[11px] text-slate-400 shrink-0">
-                      {new Date(act.occurred_at).toLocaleDateString([], {
-                        month: "short",
-                        day: "numeric",
-                      })}
+                  <div className="min-w-0">
+                    <p className="truncate text-lg font-bold tracking-tight text-[#0F1F38]">{info.name}</p>
+                    <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      Active partner
                     </span>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                </div>
 
-          {/* Sponsored Classroom Goals */}
-          <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="font-bold text-[#0F1F38] text-sm">
-                  Sponsored Classroom Goals
-                </h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
-                  {extraData.sponsoredGoals?.length ?? 0}
-                </span>
-              </div>
-              <Link
-                href="/store/rewards"
-                className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-0.5"
-              >
-                Rewards <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            {goalItems.length ? (
-              <div className="space-y-2.5">
-                {goalItems.map((rw: any) => {
-                  const pct = Math.round(
-                    Math.min(
-                      100,
-                      ((rw.current_stars || 0) / (rw.target_stars || 100)) * 100
-                    )
-                  );
-                  return (
-                    <div
-                      key={rw.id}
-                      className="rounded-lg border border-slate-200/80 bg-[#FAFBFD] p-3 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#0F1F38] text-xs truncate">
-                            {rw.title}
-                          </p>
-                          {rw.classes?.name && (
-                            <p className="text-[11px] text-slate-500 truncate">
-                              {rw.classes.name}
-                            </p>
-                          )}
-                        </div>
-                        <span className="font-bold text-blue-700 text-xs shrink-0">
-                          {rw.current_stars} / {rw.target_stars} ★
-                        </span>
-                      </div>
-                      <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
-                        <div
-                          className="bg-blue-600 h-1.5 rounded-full transition-all"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
+                <dl className="mt-5 grid gap-3 rounded-xl bg-slate-50/70 p-4 text-sm">
+                  {[
+                    { icon: MapPin, label: "Address", value: info.address || "Not set" },
+                    { icon: Clock, label: "Hours", value: info.business_hours || "Not set" },
+                    { icon: UsersRound, label: "Manager", value: info.representative_name || "Not set" },
+                  ].map(({ icon: RowIcon, label, value }) => (
+                    <div key={label} className="flex items-start gap-3">
+                      <RowIcon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                      <dt className="w-20 shrink-0 text-slate-500">{label}</dt>
+                      <dd className="min-w-0 font-medium text-[#0F1F38]">{value}</dd>
                     </div>
-                  );
-                })}
+                  ))}
+                </dl>
+                </>
+                )}
+
+                <div className="mt-5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Recent check-ins
+                    </p>
+                    <Link
+                      href="/store/check-in"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      Check-in QR
+                    </Link>
+                  </div>
+                  {checkIns.length ? (
+                    <ol className="relative mt-3 space-y-3 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-slate-200">
+                      {checkIns.map((act, idx) => (
+                        <li key={idx} className="relative flex items-center gap-3">
+                          <span className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full border border-emerald-200 bg-white text-emerald-600">
+                            <QrCode className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="flex-1 truncate text-sm font-medium text-[#0F1F38]">{act.title}</span>
+                          <time className="shrink-0 text-xs text-slate-400">
+                            {new Date(act.occurred_at).toLocaleDateString([], {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </time>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="mt-3 rounded-xl border border-dashed border-slate-200 px-4 py-4 text-center text-xs text-slate-500">
+                      No learner check-ins yet. Display your check-in QR at the entrance.
+                    </p>
+                  )}
+                </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-500 py-5 text-center">
-                No sponsored classroom goals yet.
-              </p>
+              <EmptyPanel icon={Building2} title="No store profile linked" body="Ask your program administrator to link your store." />
             )}
-          </section>
+          </Panel>
+
+          {/* Sponsored Classroom Goals */}
+          <Panel
+            title="Sponsored Classroom Goals"
+            count={extraData.sponsoredGoals?.length ?? 0}
+            href="/store/rewards"
+            linkLabel="Rewards"
+          >
+            {goalItems.length ? (
+              <ul className="space-y-5">
+                {goalItems.map((rw: any) => {
+                  const target = rw.target_stars || 100;
+                  const current = rw.current_stars || 0;
+                  const pct = Math.round(Math.min(100, (current / target) * 100));
+                  return (
+                    <li key={rw.id}>
+                      <div className="flex items-end justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[#0F1F38]">{rw.title}</p>
+                          {rw.classes?.name && (
+                            <p className="truncate text-xs text-slate-500">{rw.classes.name}</p>
+                          )}
+                        </div>
+                        <p className="flex shrink-0 items-center gap-1 text-sm font-bold text-[#0F1F38]">
+                          <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                          {current}
+                          <span className="font-medium text-slate-400">/ {target}</span>
+                        </p>
+                      </div>
+                      <div className="mt-2.5 flex items-center gap-3">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="w-9 text-right text-xs font-semibold text-slate-500">{pct}%</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyPanel
+                icon={Trophy}
+                title="No sponsored goals yet"
+                body="Sponsor a class reward to celebrate learners who visit your store."
+              />
+            )}
+          </Panel>
         </div>
         );
       })()}

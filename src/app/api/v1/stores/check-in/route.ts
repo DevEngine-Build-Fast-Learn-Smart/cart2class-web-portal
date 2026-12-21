@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import { readQrToken, requireStudentSession, StudentSessionError, studentSessionHash } from "@/lib/student-session";
+import {
+  createPortalNotifications,
+  getClassTeacherIds,
+  getStoreMemberIds,
+  getStudentParentIds,
+} from "@/lib/notifications/portal-events";
 
 export async function POST(request: Request) {
   try {
@@ -36,6 +42,40 @@ export async function POST(request: Request) {
     }
 
     const store = Array.isArray(credential?.store) ? credential.store[0] : credential?.store;
+    // Notify class teacher(s), linked parent(s), and partner store members about check-in
+    const { data: stuRow } = await supabase
+      .from("students")
+      .select("first_name,last_initial,class_id")
+      .eq("id", session.student_id)
+      .maybeSingle();
+    const stuName = stuRow ? `${stuRow.first_name} ${stuRow.last_initial ?? ""}`.trim() : "A student";
+    const storeName = store?.name || "a partner store";
+    const [teacherIds, parentIds, storeUserIds] = await Promise.all([
+      getClassTeacherIds(stuRow?.class_id),
+      getStudentParentIds(session.student_id),
+      getStoreMemberIds(credential.store_id),
+    ]);
+    await createPortalNotifications({
+      recipientIds: [...teacherIds, ...parentIds],
+      type: "store_checkin",
+      title: "Store Check-In",
+      body: `${stuName} checked in at ${storeName} to start a mission.`,
+      senderName: stuName,
+      senderRole: "student",
+      targetLabel: storeName,
+      payload: { student_id: session.student_id, store_id: credential.store_id },
+    });
+    await createPortalNotifications({
+      recipientIds: storeUserIds,
+      type: "store_checkin",
+      title: "Classroom Store Check-In",
+      body: `A student checked in at ${storeName} to begin a Cart2Class mission.`,
+      senderName: "Cart2Class",
+      senderRole: "system",
+      targetLabel: storeName,
+      payload: { store_id: credential.store_id },
+    });
+
     return NextResponse.json({
       verified: true,
       checkinId,
