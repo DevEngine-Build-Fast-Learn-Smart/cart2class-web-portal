@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { pregenerateMissionVoice } from "@/lib/voice/clips";
 import { requireRole, requireAnyRole } from "@/lib/permissions/access";
 import { getMyStoreIds } from "@/lib/permissions/store-scope";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -104,6 +106,7 @@ export async function reviewMission(formData: FormData) {
       status: "published",
       updated_at: new Date().toISOString()
     }).eq("id", missionId);
+    after(() => pregenerateMissionVoice(missionId));
   } else if (decision === "rejected") {
     // If rejected: sharing_status = 'rejected', status = 'draft' (Not published! Inactive!)
     await adminClient.from("missions").update({

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AudioPlayer } from "@/components/ui/audio-player";
+import { VoiceCreditsCard } from "./voice-credits-card";
 import type { Activity, Metric, Role } from "@/types/domain";
 
 const metricStyle = {
@@ -274,6 +275,8 @@ export function DashboardView({
           );
         })}
       </section>
+
+      {role === "admin" && <VoiceCreditsCard />}
 
       {/* ================================================================= */}
       {/* 1. ADMIN OVERVIEW                                                 */}

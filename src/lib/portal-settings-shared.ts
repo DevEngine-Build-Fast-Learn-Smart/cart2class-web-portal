@@ -1,3 +1,5 @@
+import { DEFAULT_CLOUD_VOICE, type CloudVoiceSettings } from "./voice/voice-shared";
+
 export type AppVoiceProfileId =
   | "sweet_guide"
   | "cheerful_buddy"
@@ -90,7 +92,7 @@ export const BUILT_IN_MUSIC_TRACKS: ReadonlyArray<{
   },
 ];
 
-export interface PortalSettings {
+export interface PortalSettings extends CloudVoiceSettings {
   // Dynamic Branding
   logoUrl: string; // custom logo URL (Supabase Storage URL, external URL, or "" for default)
   logoSource: "default" | "file" | "url";
@@ -187,6 +189,8 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
   appActiveMusicId: "garden",
   appCustomMusicTracks: [],
   appAllowUserAudioSwitch: true,
+
+  ...DEFAULT_CLOUD_VOICE,
 
   appMarketingEnabled: true,
   appMarketingHeading: "Get the Cart2Class Mobile App",

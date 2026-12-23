@@ -25,6 +25,7 @@ import {
   Download,
   Smartphone,
   ExternalLink,
+  AudioLines,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppDownloadButtons } from "@/components/shared/app-download-buttons";
@@ -33,12 +34,9 @@ import {
   withCacheBust,
   type PortalSettings,
 } from "@/lib/portal-settings";
-import {
-  BUILT_IN_MUSIC_TRACKS,
-  BUILT_IN_VOICE_PROFILES,
-  type AppVoiceProfileId,
-} from "@/lib/portal-settings-shared";
+import { BUILT_IN_MUSIC_TRACKS } from "@/lib/portal-settings-shared";
 import { compressImage } from "@/lib/utils/image-compression";
+import { VoiceStudioPanel } from "./voice-studio-panel";
 
 type Row = Record<string, unknown>;
 
@@ -80,8 +78,14 @@ export function AdminSettingsView({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "branding" | "audio" | "marketing" | "pdf" | "governance" | "stores" | "danger"
+    "branding" | "voice" | "audio" | "marketing" | "pdf" | "governance" | "stores" | "danger"
   >("branding");
+
+  // Deep link: /admin/settings?tab=voice opens the ElevenLabs Voice tab.
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "voice" || tab === "audio") setActiveTab(tab);
+  }, []);
 
   // Keep form in sync whenever server/client settings hydrate or update
   useEffect(() => {
@@ -261,36 +265,6 @@ export function AdminSettingsView({
     } finally {
       setUploadingFavicon(false);
     }
-  };
-
-  const handleSelectVoiceProfile = (profileId: AppVoiceProfileId) => {
-    const profile = BUILT_IN_VOICE_PROFILES.find((p) => p.id === profileId);
-    if (!profile) return;
-    setFormData((prev) => ({
-      ...prev,
-      appVoiceProfile: profile.id,
-      appVoiceRate: profile.defaultRate,
-      appVoicePitch: profile.defaultPitch,
-    }));
-  };
-
-  const handlePreviewVoice = (profileId?: AppVoiceProfileId) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    const profile = BUILT_IN_VOICE_PROFILES.find(
-      (p) => p.id === (profileId || formData.appVoiceProfile)
-    );
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(
-      "Hello explorer! Let's learn and shop together in the grocery aisle."
-    );
-    utterance.lang = "en-US";
-    // Map Flutter TTS rate (0.3–0.65) to Web Speech rate (0.7–1.25)
-    const rate = profile ? profile.defaultRate : formData.appVoiceRate;
-    const pitch = profile ? profile.defaultPitch : formData.appVoicePitch;
-    utterance.rate = Math.min(1.4, Math.max(0.65, rate * 2.0));
-    utterance.pitch = Math.min(1.5, Math.max(0.7, pitch));
-    utterance.volume = formData.appVoiceVolume;
-    window.speechSynthesis.speak(utterance);
   };
 
   const handleMusicFileUpload = async (
@@ -539,7 +513,8 @@ export function AdminSettingsView({
         >
           {[
             { id: "branding", label: "Branding", icon: Palette },
-            { id: "audio", label: "Voice & Music", icon: Music },
+            { id: "voice", label: "ElevenLabs Voice", icon: AudioLines },
+            { id: "audio", label: "Read-Aloud & Music", icon: Music },
             { id: "marketing", label: "App Marketing", icon: Smartphone },
             { id: "pdf", label: "PDF & Badges", icon: FileText },
             { id: "governance", label: "Program Rules", icon: ShieldCheck },
@@ -894,132 +869,49 @@ export function AdminSettingsView({
         </div>
       )}
 
-      {/* Tab 2: Mobile App Voice-Over & Background Music */}
+      {/* Tab: ElevenLabs natural narration */}
+      {activeTab === "voice" && (
+        <VoiceStudioPanel
+          settings={settings}
+          onSave={async (partial) => {
+            const updated = await saveSettings(partial);
+            setFormData(updated);
+            return updated;
+          }}
+        />
+      )}
+
+      {/* Tab 2: Read-aloud & Background Music */}
       {activeTab === "audio" && (
         <div className="space-y-6">
-          {/* Voice-Over Configuration */}
+          {/* Read-aloud (the voice itself is chosen in the ElevenLabs Voice tab) */}
           <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-6 space-y-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex items-start gap-3">
                 <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
                   <Volume2 className="h-5 w-5" />
                 </div>
                 <div>
                   <h2 className="text-base font-bold tracking-tight text-[#0F1F38]">
-                    App Voice-Over Configuration
+                    Read-Aloud
                   </h2>
                   <p className="mt-1 text-[13px] leading-5 text-slate-500">
-                    Choose the default read-aloud voice, speed, pitch, and volume for the mobile app.
+                    The app speaks with one voice — the ElevenLabs voice you choose. If a line is ever unavailable (no internet before packing, or credits run out), one clear built-in backup voice reads it automatically.
                   </p>
                 </div>
               </div>
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => handlePreviewVoice()}
-                className="h-9 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-[#0F1F38] hover:bg-slate-50"
+                onClick={() => setActiveTab("voice")}
+                className="h-9 shrink-0 rounded-lg border-slate-200 bg-white px-3.5 text-xs font-semibold text-[#0F1F38] hover:bg-slate-50"
               >
-                <Play className="mr-1.5 h-3.5 w-3.5 text-blue-600" />
-                Test Active Voice
+                <AudioLines className="mr-1.5 h-3.5 w-3.5 text-violet-600" />
+                Choose voice
               </Button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {BUILT_IN_VOICE_PROFILES.map((profile) => {
-                const selected = formData.appVoiceProfile === profile.id;
-                return (
-                  <div
-                    key={profile.id}
-                    onClick={() => handleSelectVoiceProfile(profile.id)}
-                    className={`cursor-pointer rounded-xl border p-4 transition ${
-                      selected
-                        ? "border-blue-500 bg-blue-50/50 ring-1 ring-blue-500/30"
-                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-bold text-[#0F1F38]">
-                          {profile.name}
-                        </p>
-                        <p className="mt-0.5 text-[11px] font-medium capitalize text-slate-400">
-                          {profile.gender} · Rate {profile.defaultRate} · Pitch {profile.defaultPitch}
-                        </p>
-                      </div>
-                      {selected && (
-                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
-                          <Check className="h-3 w-3" />
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-2 text-xs text-slate-500">
-                      {profile.description}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePreviewVoice(profile.id);
-                      }}
-                      className="mt-3 inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Play className="h-3 w-3 text-blue-600" />
-                      Preview
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="grid gap-5 pt-2 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span>Voice Speed</span>
-                  <span className="font-bold text-blue-700">
-                    {formData.appVoiceRate.toFixed(2)}x
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0.3}
-                  max={0.65}
-                  step={0.01}
-                  value={formData.appVoiceRate}
-                  onChange={(e) =>
-                    updateField("appVoiceRate", Number(e.target.value))
-                  }
-                  className="mt-2.5 w-full accent-blue-600"
-                />
-                <div className="mt-1 flex justify-between text-[10px] text-slate-400">
-                  <span>Slower (0.30)</span>
-                  <span>Faster (0.65)</span>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                  <span>Voice Pitch</span>
-                  <span className="font-bold text-blue-700">
-                    {formData.appVoicePitch.toFixed(2)}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0.8}
-                  max={1.4}
-                  step={0.02}
-                  value={formData.appVoicePitch}
-                  onChange={(e) =>
-                    updateField("appVoicePitch", Number(e.target.value))
-                  }
-                  className="mt-2.5 w-full accent-blue-600"
-                />
-                <div className="mt-1 flex justify-between text-[10px] text-slate-400">
-                  <span>Deeper (0.80)</span>
-                  <span>Brighter (1.40)</span>
-                </div>
-              </div>
-
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
                   <span>Default Voice Volume</span>
@@ -1043,25 +935,25 @@ export function AdminSettingsView({
                   <span>100%</span>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-              <div>
-                <p className="text-sm font-bold text-[#0F1F38]">
-                  Enable Voice-Over by Default
-                </p>
-                <p className="text-xs text-slate-500">
-                  Turns read-aloud narration on automatically for learners.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={formData.appVoiceEnabled}
-                onChange={(e) =>
-                  updateField("appVoiceEnabled", e.target.checked)
-                }
-                className="h-4 w-4 rounded border-slate-300 text-blue-600"
-              />
+              <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <div>
+                  <p className="text-sm font-bold text-[#0F1F38]">
+                    Read Aloud by Default
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Turns narration on automatically for learners.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={formData.appVoiceEnabled}
+                  onChange={(e) =>
+                    updateField("appVoiceEnabled", e.target.checked)
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                />
+              </label>
             </div>
           </section>
 
@@ -1279,10 +1171,10 @@ export function AdminSettingsView({
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:col-span-2">
                 <div>
                   <p className="text-sm font-bold text-[#0F1F38]">
-                    Allow In-App Voice & Music Switching
+                    Allow In-App Music Switching
                   </p>
                   <p className="text-xs text-slate-500">
-                    When enabled, families and students can also choose from available voices and music tracks in App Settings.
+                    When enabled, families and students can choose a background music track in App Settings.
                   </p>
                 </div>
                 <input

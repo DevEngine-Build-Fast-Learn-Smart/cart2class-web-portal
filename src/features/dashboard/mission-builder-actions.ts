@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { pregenerateMissionVoice } from "@/lib/voice/clips";
 import { requireAnyRole } from "@/lib/permissions/access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import crypto from "crypto";
@@ -644,6 +646,7 @@ export async function assignMissionToClass(formData: FormData) {
   }
 
   refresh("/teacher/classes", "/teacher/missions", "/teacher");
+  after(() => pregenerateMissionVoice(missionId));
   return { success: true };
 }
 

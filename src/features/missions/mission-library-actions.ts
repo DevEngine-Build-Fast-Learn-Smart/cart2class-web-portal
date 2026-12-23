@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { pregenerateMissionVoice } from "@/lib/voice/clips";
 import { requireAnyRole, requireRole } from "@/lib/permissions/access";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -60,6 +62,8 @@ export async function toggleMissionStatus(formData: FormData) {
   revalidatePath("/admin/library");
   revalidatePath("/admin/reviews");
   revalidatePath("/admin");
+  // Prepare natural ElevenLabs narration for students in the background.
+  if (newStatus === "published") after(() => pregenerateMissionVoice(missionId));
   return { success: true, status: newStatus };
 }
 
