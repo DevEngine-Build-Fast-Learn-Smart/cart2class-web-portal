@@ -11,6 +11,11 @@ const requestSchema = z.object({
   expiresAt: z.string().datetime().optional()
 });
 
+const gradeLabel = (grade: number | null | undefined) =>
+  grade === null || grade === undefined ? "K-2" : Number(grade) === 0 ? "Kindergarten" : `Grade ${grade}`;
+const gradeShort = (grade: number | null | undefined, fallback: string) =>
+  grade === null || grade === undefined ? fallback : Number(grade) === 0 ? "K" : String(grade);
+
 type Issued = { code_id?: string; credential_id?: string; token: string; expires_at: string | null };
 
 export async function POST(request: Request) {
@@ -31,14 +36,14 @@ export async function POST(request: Request) {
       supabase.from("students").select("first_name,last_initial,grade_level").eq("id", input.data.id).single()
     ]);
     if (error || !student) return NextResponse.json({ error: error?.message ?? "Student QR could not be issued." }, { status: 403 });
-    issued = data as Issued[]; label = `${student.first_name} ${student.last_initial ?? ""}`.trim(); subtitle = `Student ID card · Grade ${student.grade_level}`;
+    issued = data as Issued[]; label = `${student.first_name} ${student.last_initial ?? ""}`.trim(); subtitle = `Student sign-in card · ${gradeLabel(student.grade_level)}`;
   } else if (input.data.type === "store") {
     const [{ data, error }, { data: store }] = await Promise.all([
       supabase.rpc("issue_store_checkin_qr", { p_store_id: input.data.id, ...expirationArg }),
       supabase.from("stores").select("name,address").eq("id", input.data.id).single()
     ]);
     if (error || !store) return NextResponse.json({ error: error?.message ?? "Store check-in QR could not be issued." }, { status: 403 });
-    issued = data as Issued[]; label = store.name; subtitle = store.address ?? "Store check-in";
+    issued = data as Issued[]; label = store.name; subtitle = store.address || "Store check-in sign";
   } else {
     const isAssignment = input.data.type === "assignment";
     const [{ data, error }, { data: mission }] = await Promise.all([
@@ -49,7 +54,7 @@ export async function POST(request: Request) {
     issued = data as Issued[];
     const assignment = mission as { mission?: { title?: string } | null; class?: { name?: string; grade_level?: number } | null; title?: string; grade_min?: number; grade_max?: number };
     label = isAssignment ? assignment.mission?.title ?? "Mission assignment" : assignment.title ?? "Mission";
-    subtitle = isAssignment ? `${assignment.class?.name ?? "Class assignment"} · Grade ${assignment.class?.grade_level ?? "K-2"}` : `Grades ${assignment.grade_min ?? "K"}-${assignment.grade_max ?? 2}`;
+    subtitle = isAssignment ? `${assignment.class?.name ?? "Class assignment"} · ${gradeLabel(assignment.class?.grade_level)}` : `Grades ${gradeShort(assignment.grade_min, "K")}-${gradeShort(assignment.grade_max, "2")}`;
   }
   const result = issued?.[0];
   if (!result?.token) return NextResponse.json({ error: "QR issuance returned no token." }, { status: 500 });

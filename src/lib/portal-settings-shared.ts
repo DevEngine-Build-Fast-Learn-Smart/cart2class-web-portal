@@ -168,7 +168,7 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
   pdfEmbedLogo: true,
   pdfTokenDisplay: "short",
   pdfComplianceNotice:
-    "CART2CLASS PLATFORM · COPPA & FERPA COMPLIANT · AUTHORIZED SCHOOL BADGES",
+    "CART2CLASS LEARNING PROGRAM · KEEP PRIVATE · DO NOT SHARE PUBLICLY",
 
   schoolYear: "2026–2027",
   maxStudentsPerClass: 30,
@@ -215,6 +215,15 @@ export function mergePortalSettings(
   };
   if (!Array.isArray(merged.appCustomMusicTracks)) {
     merged.appCustomMusicTracks = [];
+  }
+  // Older saved settings carried a formal "COPPA & FERPA COMPLIANT" claim on every
+  // printed card. Replace that exact legacy default with the neutral wording.
+  if (
+    !merged.pdfComplianceNotice ||
+    merged.pdfComplianceNotice ===
+      "CART2CLASS PLATFORM · COPPA & FERPA COMPLIANT · AUTHORIZED SCHOOL BADGES"
+  ) {
+    merged.pdfComplianceNotice = DEFAULT_PORTAL_SETTINGS.pdfComplianceNotice;
   }
   return merged;
 }

@@ -29,6 +29,121 @@ async function qrData(payload: string) {
   });
 }
 
+type PdfDoc = InstanceType<(typeof import("jspdf"))["jsPDF"]>;
+
+/**
+ * Draws the QR code as crisp vector squares instead of a huge bitmap. This keeps
+ * PDFs tiny (KBs, not 10+ MB) and the code prints sharp at any size. A 4-module
+ * quiet zone is kept inside `size`, matching the PNG export.
+ */
+async function drawVectorQr(pdf: PdfDoc, payload: string, x: number, y: number, size: number) {
+  const QRCode = (await import("qrcode")).default;
+  const { modules } = QRCode.create(payload, { errorCorrectionLevel: "H" });
+  const count = modules.size;
+  const quiet = 4;
+  const cell = size / (count + quiet * 2);
+  pdf.setFillColor(255, 255, 255);
+  pdf.rect(x, y, size, size, "F");
+  pdf.setFillColor(20, 43, 74); // #142B4A
+  for (let row = 0; row < count; row += 1) {
+    let col = 0;
+    while (col < count) {
+      if (!modules.get(row, col)) {
+        col += 1;
+        continue;
+      }
+      const start = col;
+      while (col < count && modules.get(row, col)) col += 1;
+      // Tiny overlap avoids hairline gaps between neighbouring squares in some viewers.
+      pdf.rect(x + (quiet + start) * cell, y + (quiet + row) * cell, (col - start) * cell + 0.02, cell + 0.02, "F");
+    }
+  }
+}
+
+const LEGACY_COMPLIANCE_NOTICE = "CART2CLASS PLATFORM · COPPA & FERPA COMPLIANT · AUTHORIZED SCHOOL BADGES";
+const DEFAULT_COMPLIANCE_NOTICE = "CART2CLASS LEARNING PROGRAM · KEEP PRIVATE · DO NOT SHARE PUBLICLY";
+
+function complianceNotice(value?: string) {
+  const text = (value || "").trim();
+  return !text || text === LEGACY_COMPLIANCE_NOTICE ? DEFAULT_COMPLIANCE_NOTICE : text;
+}
+
+function formatToken(raw: string, mode: string | undefined, max = 20) {
+  if (!raw) return "";
+  if (mode === "masked") return `****${raw.slice(-4)}`;
+  if (mode === "full" || raw.length <= max) return raw;
+  return `${raw.slice(0, 8)}...${raw.slice(-6)}`;
+}
+
+type QrCopy = { badge: string; status: string; heading: string; body: string; sheetTitle: string; cardBadge: string; cardHint: string; cardFooter: string };
+
+function qrCopy(type: IssueType | undefined): QrCopy {
+  if (type === "store") {
+    return {
+      badge: "STORE CHECK-IN SIGN",
+      status: "ACTIVE STORE CHECK-IN CODE",
+      heading: "HOW STUDENTS CHECK IN",
+      body: "Display this sign near the store entrance. During a mission, students scan it\nwith the Cart2Class app to check in at this store.",
+      sheetTitle: "Store check-in signs",
+      cardBadge: "STORE CHECK-IN",
+      cardHint: "Scan with the Cart2Class app to check in",
+      cardFooter: "Display at the store entrance"
+    };
+  }
+  if (type === "mission" || type === "assignment") {
+    return {
+      badge: "MISSION REFERENCE CODE",
+      status: "ACTIVE MISSION CODE",
+      heading: "FOR TEACHERS",
+      body: "Reference code for this mission. Students start their assigned missions from\nthe home screen of the Cart2Class app after signing in with their card.",
+      sheetTitle: "Mission reference codes",
+      cardBadge: "MISSION CODE",
+      cardHint: "Teacher reference for this mission",
+      cardFooter: "Keep with classroom materials"
+    };
+  }
+  return {
+    badge: "STUDENT SIGN-IN CARD",
+    status: "ACTIVE STUDENT SIGN-IN CARD",
+    heading: "HOW TO SIGN IN",
+    body: "Open the Cart2Class app, tap \"Scan your card\" and point the camera at this code.\nNo typing needed. Keep this card private and do not post it online.",
+    sheetTitle: "Student sign-in cards",
+    cardBadge: "STUDENT SIGN-IN CARD",
+    cardHint: "Tap \"Scan your card\" in the app",
+    cardFooter: "Keep private · Do not share online"
+  };
+}
+
+/** Shrinks the logo to a small, compressed PNG so it adds only a few KB to each PDF. */
+async function compactImage(dataUrl: string, maxPx = 192): Promise<string> {
+  if (typeof document === "undefined") return dataUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxPx / Math.max(img.naturalWidth || maxPx, img.naturalHeight || maxPx));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round((img.naturalWidth || maxPx) * scale));
+      canvas.height = Math.max(1, Math.round((img.naturalHeight || maxPx) * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return resolve(dataUrl);
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      try {
+        resolve(canvas.toDataURL("image/png"));
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+async function loadPdfLogo(): Promise<string | null> {
+  const raw = await loadLogoDataUrl();
+  return raw ? compactImage(raw) : null;
+}
+
 let cachedLogoKey: string | null = null;
 let cachedLogoDataUrl: string | null = null;
 async function loadLogoDataUrl(): Promise<string | null> {
@@ -66,12 +181,13 @@ async function loadLogoDataUrl(): Promise<string | null> {
   }
 }
 
-async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Barcode") {
+async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Barcode", type?: IssueType) {
+  const copy = qrCopy(type);
   const settings = getPortalSettings();
   const format = settings.pdfPaperFormat === "letter" ? "letter" : "a4";
   const { jsPDF } = await import("jspdf");
-  const pdf = new jsPDF({ unit: "mm", format });
-  const logoUrl = settings.pdfEmbedLogo !== false ? await loadLogoDataUrl() : null;
+  const pdf = new jsPDF({ unit: "mm", format, compress: true });
+  const logoUrl = settings.pdfEmbedLogo !== false ? await loadPdfLogo() : null;
   const pageWidth = format === "letter" ? 215.9 : 210;
   const pageHeight = format === "letter" ? 279.4 : 297;
 
@@ -94,7 +210,7 @@ async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Bar
   // 2. Centered Logo and Main Heading
   if (logoUrl) {
     try {
-      pdf.addImage(logoUrl, "PNG", (pageWidth - 24) / 2, 34, 24, 24, undefined, "NONE");
+      pdf.addImage(logoUrl, "PNG", (pageWidth - 24) / 2, 34, 24, 24, "c2c-logo", "FAST");
     } catch {}
   }
 
@@ -130,7 +246,7 @@ async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Bar
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(8);
   pdf.setTextColor(67, 56, 202); // Indigo-700
-  const credentialType = kind === "Barcode" ? "PRODUCT SCANNER BARCODE" : "OFFICIAL SCANNABLE CREDENTIAL PASS";
+  const credentialType = kind === "Barcode" ? "PRODUCT BARCODE LABEL" : copy.badge;
   pdf.text(credentialType, pageWidth / 2, cardY + 13.5, { align: "center" });
 
   // Recipient / Item Title (e.g. Maya C, Green Basket Market)
@@ -158,15 +274,12 @@ async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Bar
     pdf.setLineWidth(1.2);
     pdf.roundedRect(qrX - 3, qrY - 3, qrSize + 6, qrSize + 6, 4, 4, "S");
 
-    // QR Image
-    pdf.addImage(image, "PNG", qrX, qrY, qrSize, qrSize, undefined, "NONE");
+    // QR as vector squares (sharp + tiny file size)
+    await drawVectorQr(pdf, code.payload, qrX, qrY, qrSize);
 
     // Reference ID below QR - Perfectly centered
     const rawRef = code.reference || code.payload.slice(-16);
-    let tokenText = `TOKEN ID: ${rawRef}`;
-    if (rawRef.length > 20) {
-      tokenText = `TOKEN ID: ${rawRef.slice(0, 8)}...${rawRef.slice(-6)}`;
-    }
+    const tokenText = `TOKEN ID: ${formatToken(rawRef, settings.pdfTokenDisplay, settings.pdfTokenDisplay === "full" ? 48 : 20)}`;
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(8.5);
     pdf.setTextColor(51, 65, 85);
@@ -192,7 +305,7 @@ async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Bar
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(7.5);
     pdf.setTextColor(4, 120, 87); // Emerald-700
-    pdf.text("ACTIVE VERIFIED CART2CLASS DIGITAL PASS", pillX + 11.5, pillY + 4.9);
+    pdf.text(copy.status, pillX + 11.5, pillY + 4.9);
   } else {
     // Barcode Layout
     const barW = 120;
@@ -206,7 +319,7 @@ async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Bar
     pdf.setLineWidth(0.8);
     pdf.roundedRect(barX - 4, barY - 4, barW + 8, barH + 8, 4, 4, "S");
 
-    pdf.addImage(image, "PNG", barX, barY, barW, barH, undefined, "NONE");
+    pdf.addImage(image, "PNG", barX, barY, barW, barH, undefined, "FAST");
 
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9);
@@ -225,14 +338,14 @@ async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Bar
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(9.5);
   pdf.setTextColor(30, 58, 138); // Blue-900
-  pdf.text("STUDENT & CLASSROOM USAGE INSTRUCTIONS", cardX + 10, infoY + 7);
+  pdf.text(kind === "QR code" ? copy.heading : "HOW TO USE THIS BARCODE", cardX + 10, infoY + 7);
 
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(8.5);
   pdf.setTextColor(30, 64, 175); // Blue-800
   const instrText =
     kind === "QR code"
-      ? "Point the Cart2Class Student Mobile App camera at this QR code to sign in instantly.\nNo typing required. Works offline in participating grocery store aisles."
+      ? copy.body
       : "Scan this product barcode in the grocery aisle during your Cart2Class learning mission\nto reveal real-world product price and weight math problems.";
   pdf.text(instrText, cardX + 10, infoY + 13);
 
@@ -241,7 +354,7 @@ async function createPdf(image: string, code: IssuedCode, kind: "QR code" | "Bar
   pdf.setFontSize(7.5);
   pdf.setTextColor(148, 163, 184); // Slate-400
   pdf.text(
-    settings.pdfComplianceNotice || "CART2CLASS LEARNING PROGRAM · VERIFIED SAFE PILOT · DO NOT SHARE PUBLICLY",
+    complianceNotice(settings.pdfComplianceNotice),
     pageWidth / 2,
     pageHeight - 17,
     { align: "center" }
@@ -272,7 +385,8 @@ function escapeHtml(value: string) {
     .replace(/"/g, "&quot;");
 }
 
-function printImage(image: string, code: IssuedCode, kind: string) {
+function printImage(image: string, code: IssuedCode, kind: string, type?: IssueType) {
+  const copy = qrCopy(type);
   const iframe = document.createElement("iframe");
   iframe.style.position = "fixed";
   iframe.style.right = "0";
@@ -294,12 +408,12 @@ function printImage(image: string, code: IssuedCode, kind: string) {
   const token = escapeHtml(code.reference || code.payload.slice(-12));
   const isQr = kind === "QR code";
   const instruction = isQr
-    ? "Point the Cart2Class Student Mobile App camera at this QR code to sign in instantly. Keep safe for grocery missions."
+    ? escapeHtml(copy.body.replace(/\n/g, " "))
     : "Scan this product barcode in the grocery aisle during your Cart2Class learning mission.";
 
   doc.open();
   doc.write(
-    `<!DOCTYPE html><html><head><title>${label} - Cart2Class</title><style>@page{size:A4;margin:12mm}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;text-align:center;background:#fff;margin:0;padding:20px}.card{max-width:140mm;margin:16px auto;background:#fff;border:1.5px solid #cbd5e1;border-radius:20px;padding:28px 24px}.brand{font-size:11px;font-weight:800;letter-spacing:1.2px;color:#142b4a;text-transform:uppercase;margin-bottom:8px}.title{font-size:24px;font-weight:800;color:#0f1f38;margin:0 0 4px}.sub{font-size:13px;color:#64748b;font-weight:600;margin:0 0 20px}.qr-pad{display:inline-block;background:#fff;border:1.5px solid #cbd5e1;border-radius:16px;padding:12px}.code{display:block;width:${isQr ? "68mm" : "120mm"};height:${isQr ? "68mm" : "40mm"};margin:0 auto;object-fit:contain}.token{font-family:monospace;font-size:12px;font-weight:700;color:#334155;margin-top:16px;margin-bottom:4px}.valid{font-size:11px;color:#059669;font-weight:700}.instr{margin-top:18px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px;font-size:12px;color:#1e40af;line-height:1.45}</style></head><body><div class="card"><div class="brand">Cart2Class Learning Network</div><h1 class="title">${label}</h1><p class="sub">${subtitle}</p><div class="qr-pad"><img id="print-code-img" class="code" src="${image}"/></div><p class="token">TOKEN: ${token}</p><p class="valid">● Active Authorized Cart2Class Credential</p><div class="instr">${instruction}</div></div></body></html>`
+    `<!DOCTYPE html><html><head><title>${label} - Cart2Class</title><style>@page{size:A4;margin:12mm}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;text-align:center;background:#fff;margin:0;padding:20px}.card{max-width:140mm;margin:16px auto;background:#fff;border:1.5px solid #cbd5e1;border-radius:20px;padding:28px 24px}.brand{font-size:11px;font-weight:800;letter-spacing:1.2px;color:#142b4a;text-transform:uppercase;margin-bottom:8px}.title{font-size:24px;font-weight:800;color:#0f1f38;margin:0 0 4px}.sub{font-size:13px;color:#64748b;font-weight:600;margin:0 0 20px}.qr-pad{display:inline-block;background:#fff;border:1.5px solid #cbd5e1;border-radius:16px;padding:12px}.code{display:block;width:${isQr ? "68mm" : "120mm"};height:${isQr ? "68mm" : "40mm"};margin:0 auto;object-fit:contain}.token{font-family:monospace;font-size:12px;font-weight:700;color:#334155;margin-top:16px;margin-bottom:4px}.valid{font-size:11px;color:#059669;font-weight:700}.instr{margin-top:18px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px;font-size:12px;color:#1e40af;line-height:1.45}</style></head><body><div class="card"><div class="brand">${isQr ? escapeHtml(copy.badge) : "Cart2Class Learning Network"}</div><h1 class="title">${label}</h1><p class="sub">${subtitle}</p><div class="qr-pad"><img id="print-code-img" class="code" src="${image}"/></div><p class="token">TOKEN: ${token}</p><p class="valid">● ${isQr ? escapeHtml(copy.status.charAt(0) + copy.status.slice(1).toLowerCase()) : "Cart2Class product barcode"}</p><div class="instr">${instruction}</div></div></body></html>`
   );
   doc.close();
 
@@ -504,7 +618,7 @@ export function QrExportButton({
             type="button"
             variant="secondary"
             className="h-8 px-2.5 text-xs font-semibold text-rose-700 bg-rose-50/70 border border-rose-200/80 hover:bg-rose-50 inline-flex items-center whitespace-nowrap"
-            onClick={async () => (await createPdf(image, code, "QR code")).save(`${filename}.pdf`)}
+            onClick={async () => (await createPdf(image, code, "QR code", type)).save(`${filename}.pdf`)}
           >
             <FileText className="mr-1 h-3.5 w-3.5 text-rose-600" />PDF
           </Button>
@@ -512,7 +626,7 @@ export function QrExportButton({
             type="button"
             variant="secondary"
             className="h-8 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 border border-slate-200/90 inline-flex items-center whitespace-nowrap"
-            onClick={() => printImage(image, code, "QR code")}
+            onClick={() => printImage(image, code, "QR code", type)}
           >
             <Printer className="mr-1 h-3.5 w-3.5 text-slate-500" />Print
           </Button>
@@ -547,7 +661,7 @@ export function QrExportButton({
           type="button"
           variant="secondary"
           className="h-7 px-2 text-[11px] font-bold text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100"
-          onClick={async () => (await createPdf(image, code, "QR code")).save(`${filename}.pdf`)}
+          onClick={async () => (await createPdf(image, code, "QR code", type)).save(`${filename}.pdf`)}
         >
           <FileText className="mr-1 h-3 w-3 text-rose-600" />PDF
         </Button>
@@ -555,7 +669,7 @@ export function QrExportButton({
           type="button"
           variant="secondary"
           className="h-7 px-2 text-[11px] font-bold"
-          onClick={() => printImage(image, code, "QR code")}
+          onClick={() => printImage(image, code, "QR code", type)}
         >
           <Printer className="h-3 w-3" />
         </Button>
@@ -728,7 +842,8 @@ export function BulkQrSheetButton({
     setPending(true);
     setError(null);
     try {
-      const issued = await Promise.all(
+      const copy = qrCopy(type);
+      const results = await Promise.all(
         targets.map(async (target) => {
           try {
             const response = await fetch("/api/code-exports", {
@@ -740,24 +855,23 @@ export function BulkQrSheetButton({
               return (await response.json()) as IssuedCode;
             }
           } catch {}
-
-          // Fallback
-          return {
-            payload: `c2c-card:v1:stu_${safeName(target.label)}`,
-            label: target.label,
-            subtitle: target.subtitle,
-            expiresAt: null,
-            reference: target.id.slice(0, 8)
-          };
+          // Never print a placeholder: a fake code would not work in the app.
+          return null;
         })
       );
+      const issued = results.filter((item): item is IssuedCode => Boolean(item?.payload));
+      const failed = results.length - issued.length;
+      if (!issued.length) {
+        throw new Error("No codes could be issued. Please check your access and try again.");
+      }
 
       const settings = getPortalSettings();
       const format = settings.pdfPaperFormat === "letter" ? "letter" : "a4";
       const { jsPDF } = await import("jspdf");
-      const pdf = new jsPDF({ unit: "mm", format });
-      const logoUrl = settings.pdfEmbedLogo !== false ? await loadLogoDataUrl() : null;
+      const pdf = new jsPDF({ unit: "mm", format, compress: true });
+      const logoUrl = settings.pdfEmbedLogo !== false ? await loadPdfLogo() : null;
       const pageWidth = format === "letter" ? 215.9 : 210;
+      const pageHeight = format === "letter" ? 279.4 : 297;
       const totalPages = Math.max(1, Math.ceil(issued.length / 4));
 
       const renderPageDecorations = (pageNumber: number) => {
@@ -770,7 +884,7 @@ export function BulkQrSheetButton({
         // Header logo & branding
         if (logoUrl) {
           try {
-            pdf.addImage(logoUrl, "PNG", 12, 3.5, 13, 13, undefined, "NONE");
+            pdf.addImage(logoUrl, "PNG", 12, 3.5, 13, 13, "c2c-logo", "FAST");
           } catch {}
         }
         pdf.setTextColor(255, 255, 255);
@@ -780,7 +894,7 @@ export function BulkQrSheetButton({
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(8);
         pdf.setTextColor(203, 213, 225);
-        pdf.text(`Official Student Login QR Badges · ${label}`, logoUrl ? 28 : 14, 15);
+        pdf.text(`${copy.sheetTitle} · ${label}`.slice(0, 90), logoUrl ? 28 : 14, 15);
 
         // Header Right - Page Counter & Status
         pdf.setFont("helvetica", "bold");
@@ -790,7 +904,7 @@ export function BulkQrSheetButton({
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(7.5);
         pdf.setTextColor(245, 158, 11);
-        pdf.text(`${issued.length} Total Badges`, pageWidth - 14, 15.5, { align: "right" });
+        pdf.text(`${issued.length} ${issued.length === 1 ? "card" : "cards"}`, pageWidth - 14, 15.5, { align: "right" });
 
         // 2. Cut & Usage Guide Banner
         if (settings.pdfShowCutGuides !== false) {
@@ -798,7 +912,9 @@ export function BulkQrSheetButton({
           pdf.setFontSize(7.8);
           pdf.setTextColor(100, 116, 139);
           pdf.text(
-            "Cut along dashed borders to distribute individual login cards to students. Students scan with the Cart2Class Student Mobile App camera to sign in.",
+            type === "student"
+              ? "Cut along the dashed lines and give each student their own card. Students tap \"Scan your card\" in the Cart2Class app to sign in."
+              : "Cut along the dashed lines.",
             pageWidth / 2,
             26,
             { align: "center" }
@@ -810,28 +926,30 @@ export function BulkQrSheetButton({
         pdf.setFontSize(7.5);
         pdf.setTextColor(148, 163, 184);
         pdf.text(
-          settings.pdfComplianceNotice || "CART2CLASS PLATFORM · COPPA & FERPA COMPLIANT · AUTHORIZED SCHOOL BADGES",
+          complianceNotice(settings.pdfComplianceNotice),
           pageWidth / 2,
-          288,
+          pageHeight - 9,
           { align: "center" }
         );
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(7);
         pdf.text(
-          "Session tokens are cryptographically secured and revocable by school staff.",
+          "Codes are secure and can be turned off and replaced by school staff at any time.",
           pageWidth / 2,
-          292,
+          pageHeight - 5,
           { align: "center" }
         );
         pdf.setFillColor(20, 43, 74);
-        pdf.rect(0, 294.5, pageWidth, 2.5, "F");
+        pdf.rect(0, pageHeight - 2.5, pageWidth, 2.5, "F");
       };
 
       // Card Geometry (2 cols x 2 rows = 4 per page)
       const cardW = 89;
-      const cardH = 120;
-      const colX = [12, 109];
-      const rowY = [30, 156];
+      const cardH = format === "letter" ? 114 : 120;
+      const gap = 8;
+      const firstCol = (pageWidth - cardW * 2 - gap) / 2;
+      const colX = [firstCol, firstCol + cardW + gap];
+      const rowY = format === "letter" ? [30, 150] : [30, 156];
 
       for (let index = 0; index < issued.length; index += 1) {
         const pageIndex = index % 4;
@@ -871,13 +989,13 @@ export function BulkQrSheetButton({
         pdf.roundedRect(cardX + 6, cardY + 6, cardW - 12, 9, 3, 3, "F");
         if (logoUrl) {
           try {
-            pdf.addImage(logoUrl, "PNG", cardX + 8, cardY + 7.5, 6, 6, undefined, "NONE");
+            pdf.addImage(logoUrl, "PNG", cardX + 8, cardY + 7.5, 6, 6, "c2c-logo", "FAST");
           } catch {}
         }
         pdf.setTextColor(255, 255, 255);
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(7.5);
-        pdf.text("CART2CLASS STUDENT PASS", cardCenterX + (logoUrl ? 3 : 0), cardY + 12, { align: "center" });
+        pdf.text(copy.cardBadge, cardCenterX + (logoUrl ? 3 : 0), cardY + 12, { align: "center" });
 
         // 3. Student Name & Classroom details
         pdf.setFont("helvetica", "bold");
@@ -902,14 +1020,10 @@ export function BulkQrSheetButton({
         pdf.setLineWidth(0.8);
         pdf.roundedRect(qrX - 2.5, qrY - 2.5, qrSize + 5, qrSize + 5, 3, 3, "S");
 
-        const image = await qrData(current.payload);
-        pdf.addImage(image, "PNG", qrX, qrY, qrSize, qrSize, undefined, "NONE");
+        await drawVectorQr(pdf, current.payload, qrX, qrY, qrSize);
 
         // 5. Token Reference below QR - clean & centered
-        let refStr = current.reference || current.payload.slice(-10);
-        if (refStr.length > 16) {
-          refStr = `${refStr.slice(0, 8)}...${refStr.slice(-4)}`;
-        }
+        const refStr = formatToken(current.reference || current.payload.slice(-10), settings.pdfTokenDisplay === "full" ? "short" : settings.pdfTokenDisplay, 16);
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(7.2);
         pdf.setTextColor(51, 65, 85);
@@ -926,21 +1040,24 @@ export function BulkQrSheetButton({
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(7);
         pdf.setTextColor(30, 64, 175); // blue-800
-        pdf.text("ZERO-TYPING INSTANT LOGIN", cardCenterX, pillY + 4.2, { align: "center" });
+        pdf.text(type === "student" ? "NO TYPING NEEDED" : copy.cardBadge, cardCenterX, pillY + 4.2, { align: "center" });
 
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(6.2);
         pdf.setTextColor(59, 130, 246); // blue-500
-        pdf.text("Point Cart2Class camera at QR to log in", cardCenterX, pillY + 8.2, { align: "center" });
+        pdf.text(copy.cardHint, cardCenterX, pillY + 8.2, { align: "center" });
 
         // 7. Security footer on card
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(6);
         pdf.setTextColor(148, 163, 184);
-        pdf.text("Official Student Pass · Keep with classroom materials", cardCenterX, cardY + cardH - 3, { align: "center" });
+        pdf.text(copy.cardFooter, cardCenterX, cardY + cardH - 3, { align: "center" });
       }
 
       pdf.save(`${safeName(label)}-sheet.pdf`);
+      if (failed > 0) {
+        setError(`${failed} ${failed === 1 ? "code" : "codes"} could not be issued and ${failed === 1 ? "was" : "were"} left out of the sheet.`);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "PDF sheet could not be created.");
     } finally {
