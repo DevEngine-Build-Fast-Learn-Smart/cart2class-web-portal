@@ -916,3 +916,140 @@ export async function updateMissionSchedule(formData: FormData) {
 }
 
 
+
+// ---------------------------------------------------------------------------
+// Money Matters (Math) and Sight Word Market (Reading) activities.
+// Stored as mission_questions with question_kind "budget" / "sight_words" and
+// their settings in answer_config, so existing missions and the schema stay as-is.
+// ---------------------------------------------------------------------------
+
+async function nextQuestionOrder(adminClient: ReturnType<typeof createAdminClient>, stageId: string) {
+  const { data } = await adminClient
+    .from("mission_questions")
+    .select("question_order")
+    .eq("stage_id", stageId)
+    .order("question_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data?.question_order ?? 0) + 1;
+}
+
+async function missionStage(adminClient: ReturnType<typeof createAdminClient>, missionId: string, stageId: string, stageKey: string) {
+  const { data: stage } = await adminClient
+    .from("mission_stages")
+    .select("id,stage_key,mission_version_id,mission_versions!inner(mission_id)")
+    .eq("id", stageId)
+    .maybeSingle();
+  const version = stage?.mission_versions as { mission_id?: string } | { mission_id?: string }[] | null | undefined;
+  const ownerMission = Array.isArray(version) ? version[0]?.mission_id : version?.mission_id;
+  return stage && stage.stage_key === stageKey && ownerMission === missionId ? stage : null;
+}
+
+export async function saveBudgetChallenge(formData: FormData) {
+  const access = await requireAnyRole(["teacher", "admin"]);
+  if (access.unavailable || !access.supabase) return { error: "Unauthorized" };
+  const { parseBudgetConfig, spokenMoney, BUDGET_KIND } = await import("@/lib/learning-activities");
+
+  const missionId = String(formData.get("missionId") ?? "");
+  const stageId = String(formData.get("stageId") ?? "");
+  const questionId = String(formData.get("questionId") ?? "").trim();
+  const title = String(formData.get("prompt") ?? "").trim().slice(0, 140) || "Supermarket Budget Challenge";
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(String(formData.get("configJson") ?? "{}"));
+  } catch {
+    return { error: "The budget settings could not be read. Please try again." };
+  }
+  const { config, error } = parseBudgetConfig(raw);
+  if (!config) return { error: error ?? "Check the budget settings." };
+
+  const adminClient = createAdminClient();
+  if (!(await missionStage(adminClient, missionId, stageId, "math"))) return { error: "This mission's Math stage could not be found." };
+
+  const values = {
+    prompt_text: title,
+    spoken_prompt: `Let's go shopping! You have ${spokenMoney(config.budgetCents)} to spend.`,
+    question_kind: BUDGET_KIND,
+    hint_text: "Add up the prices. Keep your total under your budget.",
+    answer_config: config,
+    skill_tags: ["math", "money", BUDGET_KIND, `difficulty:${config.difficulty}`],
+  };
+  if (questionId) {
+    const { error: updateError } = await adminClient.from("mission_questions").update(values).eq("id", questionId).eq("stage_id", stageId);
+    if (updateError) return { error: updateError.message };
+  } else {
+    const { error: insertError } = await adminClient.from("mission_questions").insert({
+      ...values,
+      stage_id: stageId,
+      question_order: await nextQuestionOrder(adminClient, stageId),
+      question_type: "math",
+    });
+    if (insertError) return { error: insertError.message };
+  }
+  after(() => pregenerateMissionVoice(missionId));
+  refresh("/teacher/missions", `/teacher/missions/${missionId}`, `/admin/missions/${missionId}`);
+  return { success: true };
+}
+
+export async function saveSightWords(formData: FormData) {
+  const access = await requireAnyRole(["teacher", "admin"]);
+  if (access.unavailable || !access.supabase) return { error: "Unauthorized" };
+  const { parseSightWordsConfig, SIGHT_WORDS_KIND } = await import("@/lib/learning-activities");
+
+  const missionId = String(formData.get("missionId") ?? "");
+  const stageId = String(formData.get("stageId") ?? "");
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(String(formData.get("configJson") ?? "{}"));
+  } catch {
+    return { error: "The sight word settings could not be read. Please try again." };
+  }
+  const { config, error } = parseSightWordsConfig(raw);
+  if (!config) return { error: error ?? "Check the sight word settings." };
+
+  const adminClient = createAdminClient();
+  if (!(await missionStage(adminClient, missionId, stageId, "fluency"))) return { error: "This mission's Reading stage could not be found." };
+
+  const values = {
+    prompt_text: "Sight Word Market",
+    spoken_prompt: "Welcome to the Sight Word Market!",
+    question_kind: SIGHT_WORDS_KIND,
+    hint_text: "Look at each letter. Listen to the word again if you need to.",
+    answer_config: config,
+    skill_tags: ["reading", "sight_words", ...config.words.map((w) => `word:${w.toLowerCase()}`)],
+  };
+  // One Sight Word Market per mission: update it if it already exists.
+  const { data: existing } = await adminClient
+    .from("mission_questions")
+    .select("id")
+    .eq("stage_id", stageId)
+    .eq("question_kind", SIGHT_WORDS_KIND)
+    .limit(1)
+    .maybeSingle();
+  if (existing?.id) {
+    const { error: updateError } = await adminClient.from("mission_questions").update(values).eq("id", existing.id);
+    if (updateError) return { error: updateError.message };
+  } else {
+    const { error: insertError } = await adminClient.from("mission_questions").insert({
+      ...values,
+      stage_id: stageId,
+      question_order: await nextQuestionOrder(adminClient, stageId),
+      question_type: "reading_prompt",
+    });
+    if (insertError) return { error: insertError.message };
+  }
+  after(() => pregenerateMissionVoice(missionId));
+  refresh("/teacher/missions", `/teacher/missions/${missionId}`, `/admin/missions/${missionId}`);
+  return { success: true };
+}
+
+export async function deleteActivityQuestion(formData: FormData) {
+  const access = await requireAnyRole(["teacher", "admin"]);
+  if (access.unavailable || !access.supabase) return { error: "Unauthorized" };
+  const questionId = String(formData.get("questionId") ?? "");
+  const missionId = String(formData.get("missionId") ?? "");
+  const adminClient = createAdminClient();
+  await adminClient.from("mission_questions").delete().eq("id", questionId).in("question_kind", ["budget", "sight_words"]);
+  refresh("/teacher/missions", `/teacher/missions/${missionId}`, `/admin/missions/${missionId}`);
+  return { success: true };
+}

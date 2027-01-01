@@ -49,19 +49,19 @@ export async function RoleSectionView({ role, slug, supabase }: { role: "parent"
             .in("student_id", myStudentIds)
             .order("recorded_at", { ascending: false })
         : { data: [] as any[] };
-      const recordingsWithUrls = await Promise.all(
-        (recordings ?? []).map(async (rec) => {
-          let playbackUrl: string | null = null;
-          if (rec.storage_path) {
-            try {
-              const { data } = await supabase.storage.from("reading-recordings").createSignedUrl(rec.storage_path, 3600);
-              playbackUrl = data?.signedUrl || null;
-            } catch (_) {}
-          }
-          if (!playbackUrl) playbackUrl = "/sample-reading-recording.wav";
-          return { ...rec, playback_url: playbackUrl };
-        })
-      );
+      // One storage request signs every recording instead of one request each.
+      const recordingPaths = (recordings ?? []).map((rec) => rec.storage_path).filter((p): p is string => Boolean(p));
+      const signedByPath = new Map<string, string>();
+      if (recordingPaths.length) {
+        try {
+          const { data } = await supabase.storage.from("reading-recordings").createSignedUrls(recordingPaths, 3600);
+          for (const d of data ?? []) if (d.path && d.signedUrl) signedByPath.set(d.path, d.signedUrl);
+        } catch {}
+      }
+      const recordingsWithUrls = (recordings ?? []).map((rec) => ({
+        ...rec,
+        playback_url: (rec.storage_path && signedByPath.get(rec.storage_path)) || "/sample-reading-recording.wav",
+      }));
       const names = new Map((students ?? []).map((student) => [student.id, studentLabel(student)]));
       return (
         <TeacherRecordingsClientView

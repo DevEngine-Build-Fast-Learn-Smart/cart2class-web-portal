@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { assignedMission, StudentMissionError } from "@/lib/student-mission";
 import { requireStudentSession, StudentSessionError } from "@/lib/student-session";
@@ -46,6 +47,11 @@ export async function POST(request: Request) {
       event.kind === "mission";
     const { data: mission } = await supabase.from("missions").select("stars").eq("id", assignment.mission_id).maybeSingle();
     if (!mission) throw new StudentMissionError("The assigned mission is no longer available.", 404);
+    // Sight Word Market reward: optional bonus class stars for a good score.
+    const bonusStars = complete
+      ? await sightWordBonusStars(supabase, session.student_id, assignment.mission_id, assignment.mission_version_id, payload.attempts)
+      : 0;
+    const earnedStars = mission.stars + bonusStars;
     if (!existing) {
       const { error: eventError } = await supabase.from("sync_events_log").insert({ event_id: event.id, student_id: session.student_id, kind: event.kind });
       if (eventError && eventError.code !== "23505") throw eventError;
@@ -85,7 +91,7 @@ export async function POST(request: Request) {
       stage: finalRunComplete ? 5 : stageNum + 1,
       checked_in: progress.checkedIn === true,
       complete: finalRunComplete,
-      stars_earned: finalRunComplete ? Math.max(existingRun?.stars_earned ?? 0, mission.stars) : 0,
+      stars_earned: finalRunComplete ? Math.max(existingRun?.stars_earned ?? 0, earnedStars) : 0,
       answers_json: typeof progress.answers === "object" && progress.answers ? progress.answers : {},
       products_scanned: Array.isArray(progress.productIds) ? progress.productIds : [],
       recording_seconds: Number.isInteger(progress.recordingSeconds) ? progress.recordingSeconds : (existingRun?.recording_seconds ?? null),
@@ -121,7 +127,7 @@ export async function POST(request: Request) {
           completed_at: finalComplete
             ? (existingAttempt?.completed_at ?? payload.completedAt ?? new Date().toISOString())
             : null,
-          stars_earned: finalComplete ? Math.max(existingAttempt?.stars_earned ?? 0, mission.stars) : 0,
+          stars_earned: finalComplete ? Math.max(existingAttempt?.stars_earned ?? 0, earnedStars) : 0,
           sync_status: "synced",
         },
         { onConflict: "client_event_id" }
@@ -161,7 +167,7 @@ export async function POST(request: Request) {
         .limit(1)
         .maybeSingle();
       if (reward) {
-        const nextStars = Math.min(reward.current_stars + mission.stars, reward.target_stars);
+        const nextStars = Math.min(reward.current_stars + earnedStars, reward.target_stars);
         await supabase
           .from("reward_goals")
           .update({ current_stars: nextStars })
@@ -190,13 +196,13 @@ export async function POST(request: Request) {
           store_id: payload.storeId ?? null,
           title: "Classroom Star Goal",
           description: "Earned by completing Cart2Class missions!",
-          current_stars: mission.stars,
+          current_stars: earnedStars,
           target_stars: 100,
           status: "active",
         });
         await supabase
           .from("classes")
-          .update({ confirmed_stars: mission.stars })
+          .update({ confirmed_stars: earnedStars })
           .eq("id", classId);
       }
 
@@ -213,11 +219,11 @@ export async function POST(request: Request) {
         recipientIds: [...teacherIds, ...parentIds],
         type: "mission_completed",
         title: "Mission Completed!",
-        body: `${studentName} completed "${missionTitle}" and earned ${mission.stars} stars!`,
+        body: `${studentName} completed "${missionTitle}" and earned ${earnedStars} stars!`,
         senderName: studentName,
         senderRole: "student",
         targetLabel: missionTitle,
-        payload: { student_id: session.student_id, mission_id: assignment.mission_id, stars: mission.stars },
+        payload: { student_id: session.student_id, mission_id: assignment.mission_id, stars: earnedStars },
       });
     }
 
@@ -242,7 +248,7 @@ export async function POST(request: Request) {
           class_name: clsName,
           mission_id: assignment.mission_id,
           stage: Number.isInteger(progress.stage) ? progress.stage + 1 : 1,
-          stars_earned: complete ? mission.stars : 0,
+          stars_earned: complete ? earnedStars : 0,
           kind: event.kind,
           products_scanned_count: Array.isArray(progress.productIds) ? progress.productIds.length : 0,
           checked_in: progress.checkedIn === true,
@@ -258,5 +264,62 @@ export async function POST(request: Request) {
     if (error instanceof StudentSessionError || error instanceof StudentMissionError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Student sync failed", error);
     return NextResponse.json({ error: "Could not save this learning work yet." }, { status: 500 });
+  }
+}
+
+/**
+ * Bonus stars the teacher set for the Sight Word Market, awarded when the
+ * student's score reaches the chosen percent. Reads the score from this sync
+ * (or an earlier one) and the settings from this mission version only.
+ */
+async function sightWordBonusStars(
+  supabase: SupabaseClient,
+  studentId: string,
+  missionId: string,
+  missionVersionId: string,
+  attempts: unknown
+): Promise<number> {
+  try {
+    const parse = (choice: string) => {
+      const m = /^sight\|score:(\d+)\|max:(\d+)/.exec(choice);
+      return m ? { score: Number(m[1]), max: Number(m[2]) } : null;
+    };
+    let best: { questionId: string; score: number; max: number } | null = null;
+    for (const a of Array.isArray(attempts) ? attempts : []) {
+      const r = parse(String((a as { choice?: unknown })?.choice ?? ""));
+      if (r && (!best || r.score / Math.max(r.max, 1) > best.score / Math.max(best.max, 1))) {
+        best = { questionId: String((a as { questionId?: unknown }).questionId), ...r };
+      }
+    }
+    if (!best) {
+      const { data } = await supabase
+        .from("question_attempts")
+        .select("question_id,choice")
+        .eq("student_id", studentId)
+        .eq("mission_id", missionId)
+        .like("choice", "sight|score:%")
+        .order("created_at", { ascending: false })
+        .limit(5);
+      for (const row of data ?? []) {
+        const r = parse(String(row.choice));
+        if (r && (!best || r.score / Math.max(r.max, 1) > best.score / Math.max(best.max, 1))) {
+          best = { questionId: String(row.question_id), ...r };
+        }
+      }
+    }
+    if (!best || !isUuid(best.questionId) || best.max <= 0) return 0;
+    const { data: question } = await supabase
+      .from("mission_questions")
+      .select("answer_config,question_kind,mission_stages!inner(mission_version_id)")
+      .eq("id", best.questionId)
+      .eq("question_kind", "sight_words")
+      .eq("mission_stages.mission_version_id", missionVersionId)
+      .maybeSingle();
+    const config = (question?.answer_config ?? {}) as { bonusStars?: unknown; bonusPercent?: unknown };
+    const stars = Math.min(3, Math.max(0, Math.floor(Number(config.bonusStars) || 0)));
+    const needed = Math.min(100, Math.max(50, Number(config.bonusPercent) || 80));
+    return stars > 0 && (best.score / best.max) * 100 >= needed ? stars : 0;
+  } catch {
+    return 0;
   }
 }

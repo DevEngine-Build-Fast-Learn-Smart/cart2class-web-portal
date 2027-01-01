@@ -54,6 +54,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AudioPlayer } from "@/components/ui/audio-player";
 import { BarcodeExportButton } from "@/components/shared/code-export";
+import { MoneyMattersEditor } from "./money-matters-editor";
+import { SightWordEditor } from "./sight-word-editor";
+import { ActivityResults } from "@/features/missions/activity-results";
 import { OptionPictureManager } from "./option-picture-manager";
 import { CreateMissionModal } from "./create-mission-modal";
 import { ManageStudentAccessModal } from "./manage-student-access-modal";
@@ -404,6 +407,14 @@ export function MissionBuilderView({
 
   const stage1Questions = stage1 ? questionsByStage[stage1.id] || [] : [];
   const stage4Questions = stage4 ? questionsByStage[stage4.id] || [] : [];
+  const stage3Questions = stage3 ? questionsByStage[stage3.id] || [] : [];
+  // Budget challenges have their own editor; keep them out of the classic math list.
+  const classicMathQuestions = stage4Questions.filter((q) => q.question_kind !== "budget");
+  const activityGrade = Number(mission.grade_min ?? 0);
+  const mediaImages = (assets || [])
+    .filter((a) => (a.content_type || "").startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/i.test(a.cdn_url || ""))
+    .map((a) => ({ url: a.cdn_url as string, label: (a.file_name || a.asset_path || "Image").toString().split("/").pop() as string }))
+    .filter((a) => a.url);
 
   // SpeechSynthesis TTS helper
   const speakText = (text: string) => {
@@ -1539,10 +1550,53 @@ export function MissionBuilderView({
           </div>
         </form>
       )}
+      {activeTab === "stage3" && stage3 && (
+        <div className="mt-4">
+          <SightWordEditor
+            missionId={mission.id}
+            stageId={stage3.id}
+            questions={stage3Questions}
+            mediaImages={mediaImages}
+            mediaAudio={(assets || [])
+              .filter((a) => (a.content_type || "").startsWith("audio/") || /\.(m4a|mp3|wav|aac)$/i.test(a.cdn_url || ""))
+              .filter((a) => a.cdn_url)
+              .map((a) => ({ url: String(a.cdn_url), label: String(a.file_name || a.asset_path || "Audio clip").split("/").pop() ?? "Audio clip" }))}
+            defaultGrade={activityGrade}
+          />
+          <div className="mt-4">
+            <ActivityResults
+              kind="sight"
+              missionId={mission.id}
+              questionIds={stage3Questions.filter((q) => q.question_kind === "sight_words").map((q) => String(q.id))}
+            />
+          </div>
+        </div>
+      )}
 
       {/* STAGE 4: MATHEMATICS */}
       {activeTab === "stage4" && (
         <div className="space-y-4">
+          {stage4 && (
+            <MoneyMattersEditor
+              missionId={mission.id}
+              stageId={stage4.id}
+              questions={stage4Questions}
+              products={productList.map((p) => ({
+                id: String(p.id),
+                name: String(p.name ?? ""),
+                priceCents: p.price_cents ?? null,
+                image: resolveProductImg(p.image_asset),
+              }))}
+              defaultGrade={activityGrade}
+            />
+          )}
+          {stage4 && (
+            <ActivityResults
+              kind="budget"
+              missionId={mission.id}
+              questionIds={stage4Questions.filter((q) => q.question_kind === "budget").map((q) => String(q.id))}
+            />
+          )}
           <form
             key={`s4-form-${selectedQuestion?.id || "new"}-${s4FormKey}`}
             action={async (fd) => {
@@ -1633,7 +1687,7 @@ export function MissionBuilderView({
 
           {/* Math questions list */}
           <div className="space-y-3">
-            {stage4Questions.map((q, idx) => (
+            {classicMathQuestions.map((q, idx) => (
               <div key={q.id} className="panel p-4 flex justify-between items-center hover:bg-slate-50 transition border rounded-2xl">
                 <div>
                   <span className="text-xs font-bold text-purple-700 uppercase">Math #{idx + 1} · {MATH_KIND_LABELS[q.question_kind || "priceMore"] ?? q.question_kind}</span>
@@ -2988,7 +3042,7 @@ export function MissionBuilderView({
 
           {/* Stage 4: Grocery Mathematics */}
           {previewStage === 4 && (() => {
-            const currentQ = stage4Questions[mathQIndex] || stage4Questions[0];
+            const currentQ = classicMathQuestions[mathQIndex] || classicMathQuestions[0];
             const answerConfig = currentQ?.answer_config || {};
             const options: string[] = answerConfig.options || ["corn ($0.89)", "apples ($1.49)"];
             const correctOpt: string = answerConfig.correct || options[0] || "";
@@ -3005,14 +3059,14 @@ export function MissionBuilderView({
                     <h3 className="text-lg font-black text-navy">Price & Quantity Math Challenges</h3>
                   </div>
                   <span className="rounded-full bg-purple-100 text-purple-800 px-3 py-1 text-xs font-black">
-                    Question {mathQIndex + 1} of {Math.max(1, stage4Questions.length)}
+                    Question {mathQIndex + 1} of {Math.max(1, classicMathQuestions.length)}
                   </span>
                 </div>
 
                 {/* Math Question Dots */}
-                {stage4Questions.length > 1 && (
+                {classicMathQuestions.length > 1 && (
                   <div className="flex items-center justify-center gap-1.5">
-                    {stage4Questions.map((_, i) => (
+                    {classicMathQuestions.map((_, i) => (
                       <button
                         key={i}
                         type="button"
@@ -3171,7 +3225,7 @@ export function MissionBuilderView({
                     {mathQIndex > 0 ? "Previous Question" : "Stage 3: Reading"}
                   </Button>
 
-                  {mathQIndex < stage4Questions.length - 1 ? (
+                  {mathQIndex < classicMathQuestions.length - 1 ? (
                     <Button
                       onClick={() => {
                         stopSpeaking();
@@ -3242,7 +3296,7 @@ export function MissionBuilderView({
                   <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-100 text-emerald-700">
                     <Check className="h-3.5 w-3.5 stroke-[3]" />
                   </span>
-                  <span>{stage4Questions.length} Mathematics Challenges Completed</span>
+                  <span>{classicMathQuestions.length} Mathematics Challenges Completed</span>
                 </div>
               </div>
 

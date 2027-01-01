@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { BUDGET_KIND, SIGHT_WORDS_KIND } from "@/lib/learning-activities";
 
 export class StudentMissionError extends Error {
   constructor(message: string, readonly status = 403) {
@@ -126,17 +127,33 @@ export async function missionPayload(supabase: SupabaseClient, assignment: Assig
   });
   const math = forStage(mathStage.id).map((question) => {
     const config = (question.answer_config ?? {}) as { correct?: string; options?: string[]; optionImages?: Record<string, string> };
+    const isBudget = question.question_kind === BUDGET_KIND;
     return {
       id: question.id,
       prompt: question.prompt_text,
       spoken: question.spoken_prompt ?? question.prompt_text,
       kind: question.question_kind,
       hint: question.hint_text ?? null,
-      correct: config.correct ?? null,
-      options: Array.isArray(config.options) ? config.options : [],
-      optionImages: config.optionImages ?? {},
+      correct: isBudget ? "done" : config.correct ?? null,
+      options: isBudget ? [] : Array.isArray(config.options) ? config.options : [],
+      optionImages: isBudget ? {} : config.optionImages ?? {},
+      ...(isBudget ? { config: question.answer_config } : {}),
     };
   });
+  // Sight Word Market: at most one per mission, played in the Reading stage.
+  const sightQuestion = forStage(fluency.id).find((question) => question.question_kind === SIGHT_WORDS_KIND);
+  const sightWords = sightQuestion ? { id: sightQuestion.id, ...(sightQuestion.answer_config as object) } : null;
+  // Budget items that come from the mission's product list reuse that product's picture.
+  const imageByProductId = new Map(products.map((product) => [String(product.id), product.image_asset ? assetByPath.get(product.image_asset)?.cdn_url ?? product.image_asset : null]));
+  for (const question of math) {
+    const config = (question as { config?: { items?: { id?: string; image?: string | null }[] } }).config;
+    if (!config?.items) continue;
+    config.items = config.items.map((item) => {
+      const fromProduct = imageByProductId.get(String(item.id ?? ""));
+      const own = typeof item.image === "string" && /^https?:\/\//.test(item.image) ? item.image : null;
+      return { ...item, image: fromProduct ?? own };
+    });
+  }
   const passageText = fluency.passage_text || mission.passage;
   if (!sounds.length || !math.length || !passageText) throw new StudentMissionError("This mission is missing required learning content.", 409);
   return {
@@ -144,7 +161,7 @@ export async function missionPayload(supabase: SupabaseClient, assignment: Assig
     coverImage: mission.cover_image ?? null,
     storeId: store.id, storeName: store.name, opensAt: assignment.available_at ?? mission.opens_at, expiresAt: assignment.due_at ?? mission.expires_at, passage: passageText, passageDetail: mission.passage_detail ?? "",
     products: products.map((product) => ({ id: product.id, name: product.name, barcode: product.barcode, image: product.image_asset ? assetByPath.get(product.image_asset)?.cdn_url ?? product.image_asset : null, priceCents: product.price_cents, weightGrams: product.weight_grams })),
-    sounds, math,
+    sounds, math, sightWords,
     assets: (assets ?? []).map((asset) => ({ path: asset.asset_path, url: asset.cdn_url, sha256: asset.sha256_hash, sizeBytes: Number(asset.size_bytes), contentType: asset.content_type })),
   };
 }

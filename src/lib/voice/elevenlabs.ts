@@ -1,4 +1,4 @@
-import type { CloudVoiceSettings } from "./voice-shared";
+import { DEFAULT_CLOUD_VOICE, type CloudVoiceSettings } from "./voice-shared";
 
 /**
  * Minimal server-side ElevenLabs client. The API key is read only from the
@@ -181,13 +181,49 @@ export async function getCharacterStats(days = 30): Promise<{ day: number; chara
 }
 
 /** Gentle text clean-up so symbols are read naturally to young children. */
-export function prepareSpeechText(text: string): string {
+/** How a teacher says each letter's sound (used for "/b/"-style notation). */
+const LETTER_SOUNDS: Record<string, string> = {
+  a: "ah", b: "buh", c: "kuh", d: "duh", e: "eh", f: "fff", g: "guh", h: "huh", i: "ih", j: "juh",
+  k: "kuh", l: "lll", m: "mmm", n: "nnn", o: "aw", p: "puh", q: "kwuh", r: "rrr", s: "sss", t: "tuh",
+  u: "uh", v: "vvv", w: "wuh", x: "ks", y: "yuh", z: "zzz", sh: "shh", ch: "chuh", th: "thh",
+};
+
+/** Sound tokens teachers type for phonics ("buh", "kuh", "sss", "mmm", "shh"). */
+const PHONEME =
+  /(^|[\s,("'])((?:[bcdgjkptvwyz]|ch|kw)uh|huh|shh+|thh+|s{3,}|m{3,}|f{3,}|z{3,}|n{3,}|l{3,}|r{3,}|v{3,})(?=$|[\s,.?!)"'])/gi;
+
+/**
+ * Turns app text into clear speech for young learners. Every letter sound gets
+ * a short pause on both sides ("begins with … buh … buh … ?") so children hear
+ * each sound on its own, and sentences get a short breath between them.
+ */
+export function prepareSpeechText(
+  text: string,
+  pauses: { sound?: number; sentence?: number } = {}
+): string {
+  const sound = Math.min(1, Math.max(0, pauses.sound ?? DEFAULT_CLOUD_VOICE.cloudVoiceSoundPause));
+  const sentence = Math.min(1, Math.max(0, pauses.sentence ?? DEFAULT_CLOUD_VOICE.cloudVoiceSentencePause));
+  const gap = (s: number) => (s >= 0.05 ? `<break time="${s.toFixed(2)}s" />` : "");
+  const trimmed = text.trim();
+  // A tapped letter: "B." is read as the letter name (tested with speech-to-text).
+  if (/^[A-Za-z]$/.test(trimmed)) return `${trimmed.toUpperCase()}.`;
   return text
-    .replace(/\/([a-z]{1,3})\//gi, "$1")
+    .replace(/\/([a-z]{1,2})\//gi, (_m, sound: string) => LETTER_SOUNDS[sound.toLowerCase()] ?? sound)
+    .replace(PHONEME, (_m, before: string, token: string) => `${before}${gap(sound)} ${token} ${gap(sound)}`)
     .replace(/\s\+\s/g, " plus ")
     .replace(/\s=\s/g, " equals ")
     .replace(/\s&\s/g, " and ")
-    .replace(/\u2060/g, "");
+    .replace(/\u2060/g, "")
+    // "buh, buh": one slightly longer pause between the two sounds, not two.
+    .replace(/(<break time="[\d.]+s" \/>)\s*,\s*<break time="[\d.]+s" \/>/g, (_m, first: string) =>
+      sound >= 0.05 ? `, ${gap(Math.min(1, sound + 0.1))}` : `, ${first}`
+    )
+    // A short breath between sentences so young listeners can keep up.
+    .replace(/([.!?])\s+(?=[A-Z"'])/g, (_m, mark: string) => `${mark} ${gap(sentence)} `)
+    .replace(/^\s*<break time="[\d.]+s" \/>\s*/, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([?.!,])/g, "$1")
+    .trim();
 }
 
 export async function synthesizeSpeech(text: string, voice: CloudVoiceSettings): Promise<Buffer> {
@@ -197,7 +233,7 @@ export async function synthesizeSpeech(text: string, voice: CloudVoiceSettings):
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "audio/mpeg" },
       body: JSON.stringify({
-        text: prepareSpeechText(text),
+        text: prepareSpeechText(text, { sound: voice.cloudVoiceSoundPause, sentence: voice.cloudVoiceSentencePause }),
         model_id: voice.cloudVoiceModel,
         voice_settings: {
           stability: voice.cloudVoiceStability,

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadActivityResultsFor } from "@/lib/activity-results";
 import {
   TeacherStudentsClientView,
   type TeacherClassroom,
@@ -42,8 +43,13 @@ export async function TeacherStudentManageView({
       : Promise.resolve({ data: [] as TeacherClassroom[] }),
   ]);
 
+  const activityResults = await loadActivityResultsFor(supabase, {
+    studentIds: ((students ?? []) as TeacherStudent[]).map((s) => s.id),
+  });
+
   return (
     <TeacherStudentsClientView
+      activityResults={activityResults}
       roster={(students ?? []) as TeacherStudent[]}
       classrooms={(classes ?? []) as TeacherClassroom[]}
     />

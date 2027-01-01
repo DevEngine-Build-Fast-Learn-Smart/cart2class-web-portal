@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { LearningActivitiesReport } from "@/features/missions/activity-results";
+import { EMPTY_ACTIVITY_RESULTS, type ActivityResults } from "@/lib/activity-results";
 
 type Row = Record<string, unknown>;
 
@@ -40,7 +42,8 @@ export function AdminReportsView({
   students = [],
   stores = [],
   rewards = [],
-  profiles = []
+  profiles = [],
+  activityResults = EMPTY_ACTIVITY_RESULTS
 }: {
   schools: Row[];
   classes: Row[];
@@ -48,8 +51,9 @@ export function AdminReportsView({
   stores: Row[];
   rewards: Row[];
   profiles: Row[];
+  activityResults?: ActivityResults;
 }) {
-  const [activeTab, setActiveTab] = useState<"overview" | "schools" | "classes" | "stores" | "students">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "schools" | "classes" | "stores" | "students" | "activities">("overview");
   const [searchTerm, setSearchTerm] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
 
@@ -319,7 +323,8 @@ export function AdminReportsView({
             { id: "schools", label: "Schools & Districts", count: totalSchools },
             { id: "classes", label: "Classrooms & Rewards", count: totalClasses },
             { id: "stores", label: "Partner Grocery Stores", count: totalStores },
-            { id: "students", label: "Learner Rosters", count: totalStudents }
+            { id: "students", label: "Learner Rosters", count: totalStudents },
+            { id: "activities", label: "Learning Activities", count: activityResults.budget.length + activityResults.sight.length }
           ].map((tab) => (
             <button
               key={tab.id}
@@ -724,6 +729,16 @@ export function AdminReportsView({
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* Tab Content 6: Money Matters & Sight Word Market results */}
+      {activeTab === "activities" && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <LearningActivitiesReport
+            data={activityResults}
+            title="Money Matters & Sight Word Market results (latest per student and mission)"
+          />
         </div>
       )}
     </main>

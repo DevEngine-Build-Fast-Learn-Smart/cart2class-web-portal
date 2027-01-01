@@ -106,6 +106,13 @@ export interface PortalSettings extends CloudVoiceSettings {
   organizationName: string;
   primaryColor: string;
 
+  // Public contact details (website footer). Empty = hidden.
+  contactPhone: string;
+  contactEmail: string;
+  contactAddressLine1: string;
+  contactAddressLine2: string;
+  footerDescription: string;
+
   // PDF Export Settings
   pdfPaperFormat: "a4" | "letter";
   pdfHeaderTitle: string;
@@ -191,6 +198,13 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
   appAllowUserAudioSwitch: true,
 
   ...DEFAULT_CLOUD_VOICE,
+
+  contactPhone: "(251) 512-8277",
+  contactEmail: "info@cart2class.com",
+  contactAddressLine1: "4049 US Highway 231",
+  contactAddressLine2: "Wetumpka, Alabama 36093",
+  footerDescription:
+    "Turning everyday grocery trips into supervised K–2 reading and math practice, connecting classrooms, families, and neighborhood stores.",
 
   appMarketingEnabled: true,
   appMarketingHeading: "Get the Cart2Class Mobile App",

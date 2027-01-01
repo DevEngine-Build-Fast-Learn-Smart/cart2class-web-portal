@@ -14,20 +14,100 @@ export interface CloudVoiceSettings {
   cloudVoiceStyle: number;
   cloudVoiceSpeed: number;
   cloudVoiceSpeakerBoost: boolean;
+  /** Seconds of silence on each side of a letter sound ("… buh …"). */
+  cloudVoiceSoundPause: number;
+  /** Seconds of silence between sentences. */
+  cloudVoiceSentencePause: number;
 }
 
-/** Tuned for K–2 listeners: warm, steady and a touch slower than adult speech. */
+/**
+ * Tuned for K–2 phonics: a clear adult teacher voice, steady delivery and
+ * noticeably slower than adult speech so every sound is easy to hear.
+ */
 export const DEFAULT_CLOUD_VOICE: CloudVoiceSettings = {
   cloudVoiceEnabled: true,
   cloudVoiceId: "cgSgspJ2msm6clMCkdW9",
   cloudVoiceName: "Jessica",
   cloudVoiceModel: "eleven_multilingual_v2",
-  cloudVoiceStability: 0.55,
-  cloudVoiceSimilarity: 0.75,
-  cloudVoiceStyle: 0.15,
-  cloudVoiceSpeed: 0.92,
+  cloudVoiceStability: 0.75,
+  cloudVoiceSimilarity: 0.8,
+  cloudVoiceStyle: 0.05,
+  cloudVoiceSpeed: 0.7,
   cloudVoiceSpeakerBoost: true,
+  cloudVoiceSoundPause: 0.4,
+  cloudVoiceSentencePause: 0.35,
 };
+
+type VoiceTuning = Omit<CloudVoiceSettings, "cloudVoiceEnabled" | "cloudVoiceId" | "cloudVoiceName" | "cloudVoiceModel">;
+
+/** One-click styles for admins. "Clear & slow" is what phonics lessons need. */
+export const VOICE_PRESETS: ReadonlyArray<{ id: string; name: string; note: string; tuning: VoiceTuning }> = [
+  {
+    id: "phonics",
+    name: "Clear & slow",
+    note: "Recommended for phonics. Slow, steady, with pauses around every sound.",
+    tuning: {
+      cloudVoiceSpeed: 0.7,
+      cloudVoiceStability: 0.75,
+      cloudVoiceSimilarity: 0.8,
+      cloudVoiceStyle: 0.05,
+      cloudVoiceSpeakerBoost: true,
+      cloudVoiceSoundPause: 0.4,
+      cloudVoiceSentencePause: 0.35,
+    },
+  },
+  {
+    id: "extra-slow",
+    name: "Extra slow",
+    note: "For the youngest learners. Longer pauses between sounds and sentences.",
+    tuning: {
+      cloudVoiceSpeed: 0.7,
+      cloudVoiceStability: 0.8,
+      cloudVoiceSimilarity: 0.8,
+      cloudVoiceStyle: 0.0,
+      cloudVoiceSpeakerBoost: true,
+      cloudVoiceSoundPause: 0.6,
+      cloudVoiceSentencePause: 0.6,
+    },
+  },
+  {
+    id: "warm",
+    name: "Warm storyteller",
+    note: "A little more feeling, still calm and easy to follow.",
+    tuning: {
+      cloudVoiceSpeed: 0.8,
+      cloudVoiceStability: 0.6,
+      cloudVoiceSimilarity: 0.8,
+      cloudVoiceStyle: 0.2,
+      cloudVoiceSpeakerBoost: true,
+      cloudVoiceSoundPause: 0.35,
+      cloudVoiceSentencePause: 0.3,
+    },
+  },
+  {
+    id: "lively",
+    name: "Cheerful & lively",
+    note: "Upbeat and energetic. Faster, so less ideal for phonics.",
+    tuning: {
+      cloudVoiceSpeed: 0.9,
+      cloudVoiceStability: 0.5,
+      cloudVoiceSimilarity: 0.8,
+      cloudVoiceStyle: 0.35,
+      cloudVoiceSpeakerBoost: true,
+      cloudVoiceSoundPause: 0.3,
+      cloudVoiceSentencePause: 0.2,
+    },
+  },
+];
+
+/** Ready-made test lines so admins can hear real lesson moments in one tap. */
+export const VOICE_SAMPLE_LINES: ReadonlyArray<{ label: string; text: string }> = [
+  { label: "Letter sound", text: "Which one begins with the sound kuh?" },
+  { label: "Mission start", text: "Your mission is Rainbow Grocery Adventure. Tap the big yellow button to start!" },
+  { label: "Reading", text: "Read this sign out loud. Tap the big microphone, then read." },
+  { label: "Shopping", text: "Let's go shopping! You have 5 dollars to spend." },
+  { label: "Praise", text: "Great job, explorer! Sounds is complete." },
+];
 
 export const RECOMMENDED_KID_VOICES: Record<string, string> = {
   cgSgspJ2msm6clMCkdW9: "Top pick · playful, bright & warm",
@@ -71,12 +151,6 @@ export const CLOUD_VOICE_MODELS: ReadonlyArray<{
     creditsPerChar: 1,
   },
   {
-    id: "eleven_v3",
-    name: "Eleven v3",
-    note: "Most expressive storytelling",
-    creditsPerChar: 1,
-  },
-  {
     id: "eleven_turbo_v2_5",
     name: "Turbo v2.5",
     note: "Good quality · half the credits",
@@ -116,6 +190,8 @@ export function pickCloudVoiceSettings(source: Partial<CloudVoiceSettings>): Clo
       typeof source.cloudVoiceSpeakerBoost === "boolean"
         ? source.cloudVoiceSpeakerBoost
         : DEFAULT_CLOUD_VOICE.cloudVoiceSpeakerBoost,
+    cloudVoiceSoundPause: num(source.cloudVoiceSoundPause, DEFAULT_CLOUD_VOICE.cloudVoiceSoundPause, 0, 1),
+    cloudVoiceSentencePause: num(source.cloudVoiceSentencePause, DEFAULT_CLOUD_VOICE.cloudVoiceSentencePause, 0, 1),
   };
 }
 

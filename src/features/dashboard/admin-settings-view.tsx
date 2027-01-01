@@ -26,9 +26,15 @@ import {
   Smartphone,
   ExternalLink,
   AudioLines,
+  Settings2,
+  Contact,
+  Mail,
+  MapPin,
+  Phone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppDownloadButtons } from "@/components/shared/app-download-buttons";
+import { CONTACT_INFO, contactDetails } from "@/lib/contact-info";
 import {
   usePortalSettings,
   withCacheBust,
@@ -39,6 +45,18 @@ import { compressImage } from "@/lib/utils/image-compression";
 import { VoiceStudioPanel } from "./voice-studio-panel";
 
 type Row = Record<string, unknown>;
+
+const SETTINGS_SECTIONS = [
+  { id: "branding", label: "Branding", short: "Name, logo & favicon", help: "Your portal name, logo and browser icon.", icon: Palette, group: "Portal" },
+  { id: "contact", label: "Contact Info", short: "Address, phone & email", help: "The address, phone and email shown in the website footer.", icon: Contact, group: "Portal" },
+  { id: "pdf", label: "PDF & Badges", short: "QR cards & printing", help: "How printed QR cards, badges and PDFs look.", icon: FileText, group: "Portal" },
+  { id: "voice", label: "App Voice", short: "ElevenLabs narration", help: "The voice that reads every lesson in the student app.", icon: AudioLines, group: "Student app" },
+  { id: "audio", label: "Read-Aloud & Music", short: "Narration & background music", help: "Read-aloud and background music in the student app.", icon: Music, group: "Student app" },
+  { id: "marketing", label: "App Marketing", short: "App download links", help: "App Store and Google Play links on the website, and the message shown before launch.", icon: Smartphone, group: "Student app" },
+  { id: "governance", label: "Program Rules", short: "School & family policies", help: "Academic and family policies for the program.", icon: ShieldCheck, group: "Program" },
+  { id: "stores", label: "Store Policies", short: "Store & check-in rules", help: "Rules for partner grocery stores and check-in signs.", icon: Building2, group: "Program" },
+  { id: "danger", label: "Danger Zone", short: "Clear all data", help: "Permanent actions. Please be careful here.", icon: AlertTriangle, group: "Advanced" },
+] as const;
 
 export function AdminSettingsView({
   organizations = [],
@@ -78,7 +96,7 @@ export function AdminSettingsView({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "branding" | "voice" | "audio" | "marketing" | "pdf" | "governance" | "stores" | "danger"
+    "branding" | "contact" | "voice" | "audio" | "marketing" | "pdf" | "governance" | "stores" | "danger"
   >("branding");
 
   // Deep link: /admin/settings?tab=voice opens the ElevenLabs Voice tab.
@@ -445,48 +463,51 @@ export function AdminSettingsView({
   return (
     <main className="page-shell space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
-            Administration
-          </p>
-          <h1 className="mt-1 text-[1.75rem] font-bold tracking-tight text-[#0F1F38]">
-            Portal Settings
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage portal name, logo, website favicon, PDF layouts, and program rules.
-          </p>
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex items-start gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#0F1F38] text-white shadow-sm">
+            <Settings2 className="h-6 w-6" />
+          </span>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Administration</p>
+            <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-[#0F1F38]">Portal Settings</h1>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {SETTINGS_SECTIONS.find((t) => t.id === activeTab)?.help ?? "Manage how Cart2Class looks and works."}
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={resetting || saving}
-            onClick={handleRestoreDefaults}
-            className="h-10 rounded-xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
-          >
-            {resetting ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
-            )}
-            Reset Defaults
-          </Button>
-          <Button
-            type="button"
-            disabled={saving || resetting}
-            onClick={handleSave}
-            className="h-10 rounded-xl bg-[#0F1F38] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#162C4E]"
-          >
-            {saving ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="mr-1.5 h-3.5 w-3.5" />
-            )}
-            Save Changes
-          </Button>
-        </div>
+        {activeTab !== "voice" && activeTab !== "danger" ? (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={resetting || saving}
+              onClick={handleRestoreDefaults}
+              className="h-10 rounded-xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+            >
+              {resetting ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
+              )}
+              Reset Defaults
+            </Button>
+            <Button
+              type="button"
+              disabled={saving || resetting}
+              onClick={handleSave}
+              className="h-10 rounded-xl bg-[#0F1F38] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#162C4E]"
+            >
+              {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
+              Save Changes
+            </Button>
+          </div>
+        ) : activeTab === "voice" ? (
+          <p className="rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 ring-1 ring-violet-200">
+            Voice changes are saved with the “Save voice” button below.
+          </p>
+        ) : null}
       </div>
 
       {/* Notifications */}
@@ -504,56 +525,77 @@ export function AdminSettingsView({
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start">
+        {/* Settings menu: a wrapping grid on small screens, a sticky side menu on large screens (no scrollbars) */}
         <nav
           role="tablist"
           aria-label="Settings sections"
-          className="flex min-w-max items-center gap-1 border-b border-slate-200"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:sticky lg:top-24 lg:grid-cols-1 lg:gap-1 lg:rounded-2xl lg:border lg:border-slate-200/80 lg:bg-white lg:p-2 lg:shadow-sm"
         >
-          {[
-            { id: "branding", label: "Branding", icon: Palette },
-            { id: "voice", label: "ElevenLabs Voice", icon: AudioLines },
-            { id: "audio", label: "Read-Aloud & Music", icon: Music },
-            { id: "marketing", label: "App Marketing", icon: Smartphone },
-            { id: "pdf", label: "PDF & Badges", icon: FileText },
-            { id: "governance", label: "Program Rules", icon: ShieldCheck },
-            { id: "stores", label: "Store Policies", icon: Building2 },
-            { id: "danger", label: "Danger Zone", icon: AlertTriangle },
-          ].map((tab) => {
+          {SETTINGS_SECTIONS.map((tab, i) => {
             const Icon = tab.icon;
             const isDanger = tab.id === "danger";
             const isActive = activeTab === tab.id;
+            const newGroup = i > 0 && SETTINGS_SECTIONS[i - 1].group !== tab.group;
             return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-3 text-sm font-semibold transition-colors ${
-                  isDanger ? "ml-auto" : ""
-                } ${
-                  isActive
-                    ? isDanger
-                      ? "border-rose-600 text-rose-700"
-                      : "border-[#0F1F38] text-[#0F1F38]"
-                    : isDanger
-                      ? "border-transparent text-rose-500 hover:text-rose-700"
-                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-[#0F1F38]"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-              </button>
+              <div key={tab.id} className="contents">
+                {(i === 0 || newGroup) && (
+                  <p
+                    className={`hidden px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 lg:block ${
+                      i === 0 ? "pt-2" : "mt-2 border-t border-slate-100 pt-3"
+                    }`}
+                  >
+                    {tab.group}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                  className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition lg:border-transparent ${
+                    isActive
+                      ? isDanger
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : "border-[#0F1F38]/10 bg-[#0F1F38] text-white shadow-sm"
+                      : isDanger
+                        ? "border-slate-200 bg-white text-rose-600 hover:bg-rose-50"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#0F1F38]"
+                  }`}
+                >
+                  <span
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
+                      isActive
+                        ? isDanger
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-white/15 text-white"
+                        : isDanger
+                          ? "bg-rose-50 text-rose-600"
+                          : "bg-slate-100 text-slate-500 group-hover:text-[#0F1F38]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-semibold">{tab.label}</span>
+                    <span
+                      className={`hidden truncate text-[11px] lg:block ${
+                        isActive ? (isDanger ? "text-rose-600/80" : "text-white/70") : "text-slate-400"
+                      }`}
+                    >
+                      {tab.short}
+                    </span>
+                  </span>
+                </button>
+              </div>
             );
           })}
         </nav>
-      </div>
 
+        <div className="min-w-0 space-y-6">
       {/* Tab 1: Branding, Logo & Favicon */}
       {activeTab === "branding" && (
-        <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
+        <div className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
           {/* Left Column: Controls */}
           <div className="space-y-6">
             {/* Portal Identity */}
@@ -866,6 +908,128 @@ export function AdminSettingsView({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Tab: Contact details shown in the public website footer */}
+      {activeTab === "contact" && (
+        <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+          <section className="space-y-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+            <div>
+              <h2 className="text-base font-bold text-[#0F1F38]">Contact details</h2>
+              <p className="mt-1 text-[13px] text-slate-500">
+                Shown in the footer of every public page. Leave a field empty (or press the bin) to hide it. Press{" "}
+                <span className="font-semibold text-slate-700">Save Changes</span> to publish.
+              </p>
+            </div>
+            {(
+              [
+                { key: "contactPhone", label: "Phone number", placeholder: "(251) 512-8277", type: "tel", icon: Phone },
+                { key: "contactEmail", label: "Email address", placeholder: "info@cart2class.com", type: "email", icon: Mail },
+                { key: "contactAddressLine1", label: "Street address", placeholder: "4049 US Highway 231", type: "text", icon: MapPin },
+                { key: "contactAddressLine2", label: "City, state and ZIP", placeholder: "Wetumpka, Alabama 36093", type: "text", icon: MapPin },
+              ] as const
+            ).map((field) => {
+              const Icon = field.icon;
+              const value = (formData[field.key] as string | undefined) ?? "";
+              return (
+                <div key={field.key}>
+                  <label htmlFor={field.key} className="text-[13px] font-semibold text-slate-700">
+                    {field.label}
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <div className="relative flex-1">
+                      <Icon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        id={field.key}
+                        type={field.type}
+                        value={value}
+                        onChange={(e) => updateField(field.key, e.target.value)}
+                        placeholder={field.placeholder}
+                        className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-800 transition hover:border-slate-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateField(field.key, "")}
+                      disabled={!value}
+                      title={`Remove ${field.label.toLowerCase()}`}
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {!value && <p className="mt-1 text-[11px] text-amber-600">Hidden on the website.</p>}
+                  {field.key === "contactEmail" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) && (
+                    <p className="mt-1 text-[11px] text-rose-600">This doesn’t look like an email address yet.</p>
+                  )}
+                </div>
+              );
+            })}
+            <div>
+              <label htmlFor="footerDescription" className="text-[13px] font-semibold text-slate-700">
+                Footer description
+              </label>
+              <textarea
+                id="footerDescription"
+                rows={3}
+                maxLength={300}
+                value={formData.footerDescription ?? ""}
+                onChange={(e) => updateField("footerDescription", e.target.value)}
+                className="mt-1.5 w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 transition hover:border-slate-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+              />
+              <p className="mt-1 text-[11px] text-slate-400">{(formData.footerDescription ?? "").length}/300</p>
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  updateField("contactPhone", CONTACT_INFO.phone);
+                  updateField("contactEmail", CONTACT_INFO.email);
+                  updateField("contactAddressLine1", CONTACT_INFO.addressLine1);
+                  updateField("contactAddressLine2", CONTACT_INFO.addressLine2);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Restore original details
+              </button>
+            </div>
+          </section>
+
+          <aside className="space-y-3">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Footer preview</p>
+            <div className="space-y-2.5 rounded-2xl bg-[#0B1B31] p-4 text-slate-200 shadow-sm">
+              {(() => {
+                const c = contactDetails(formData);
+                const rows = [
+                  c.addressLine1 || c.addressLine2
+                    ? { icon: MapPin, label: "Visit us", value: [c.addressLine1, c.addressLine2].filter(Boolean).join(", ") }
+                    : null,
+                  c.phone ? { icon: Phone, label: "Call us", value: c.phone } : null,
+                  c.email ? { icon: Mail, label: "Email us", value: c.email } : null,
+                ].filter((r): r is NonNullable<typeof r> => r !== null);
+                if (!rows.length) return <p className="text-xs text-slate-400">No contact details will be shown.</p>;
+                return rows.map((r) => {
+                  const Icon = r.icon;
+                  return (
+                    <div key={r.label} className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-400/10 text-emerald-300">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{r.label}</span>
+                        <span className="block break-words text-[13px] font-medium">{r.value}</span>
+                      </span>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+            <p className="text-[11px] leading-4 text-slate-500">
+              The Contact page and legal pages have their own text under Legal &amp; policies. Update them there too if the
+              details change.
+            </p>
+          </aside>
         </div>
       )}
 
@@ -1815,6 +1979,8 @@ export function AdminSettingsView({
           </div>
         </div>
       )}
+        </div>
+      </div>
     </main>
   );
 }

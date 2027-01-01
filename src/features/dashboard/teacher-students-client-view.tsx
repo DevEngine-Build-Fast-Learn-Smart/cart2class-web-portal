@@ -9,6 +9,8 @@ import { BulkQrSheetButton, QrExportButton } from "@/components/shared/code-expo
 import { ImageUploadField } from "@/components/shared/image-upload-field";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
 import { deactivateTeacherStudent, saveTeacherStudent } from "./workflow-actions";
+import { LearningActivitiesReport } from "@/features/missions/activity-results";
+import { EMPTY_ACTIVITY_RESULTS, type ActivityResults } from "@/lib/activity-results";
 
 export type TeacherStudent = {
   id: string;
@@ -124,9 +126,11 @@ function StudentFormFields({
 export function TeacherStudentsClientView({
   roster,
   classrooms,
+  activityResults = EMPTY_ACTIVITY_RESULTS,
 }: {
   roster: TeacherStudent[];
   classrooms: TeacherClassroom[];
+  activityResults?: ActivityResults;
 }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingStudent, setEditingStudent] = useState<TeacherStudent | null>(null);
@@ -368,6 +372,31 @@ export function TeacherStudentsClientView({
           />
         </div>
       )}
+
+      {/* Money Matters & Sight Word Market results for the selected class */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {(() => {
+          const inClass = new Set(
+            roster.filter((st) => classFilter === "all" || st.class_id === classFilter).map((st) => st.id)
+          );
+          const scoped: ActivityResults = {
+            budget: activityResults.budget.filter((r) => inClass.has(r.studentId)),
+            sight: activityResults.sight.filter((r) => inClass.has(r.studentId)),
+            words: activityResults.words,
+            error: activityResults.error,
+          };
+          return (
+            <LearningActivitiesReport
+              data={scoped}
+              title={
+                classFilter === "all"
+                  ? "Learning activities · all my classes"
+                  : `Learning activities · ${classNameById.get(classFilter) ?? "class"}`
+              }
+            />
+          );
+        })()}
+      </section>
 
       {/* Edit Student Modal */}
       {editingStudent && (

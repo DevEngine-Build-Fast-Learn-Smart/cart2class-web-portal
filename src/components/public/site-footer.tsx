@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Lock, ShieldCheck, WifiOff } from "lucide-react";
+import { FooterContact, FooterDescription } from "./footer-contact";
 import { BrandLogo, BrandName, BrandOrganization } from "@/components/shared/brand-logo";
 import { companyLinks, legalLinks } from "./site-links";
 
@@ -35,13 +36,14 @@ function FooterColumn({
 
 export function SiteFooter() {
   return (
-    <footer className="bg-[#0B1B31] text-slate-300">
+    <footer className="relative overflow-hidden bg-[#0B1B31] text-slate-300">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/40 to-transparent" />
       <div className="mx-auto max-w-6xl px-4 pb-8 pt-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-12">
           <div className="col-span-2 md:col-span-5">
             <Link href="/" className="inline-flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-xl bg-white p-1">
-                <BrandLogo width={36} height={36} />
+              <span className="grid h-11 w-11 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-sm">
+                <BrandLogo width={38} height={38} />
               </span>
               <span className="leading-tight">
                 <span className="block text-lg font-bold text-white">
@@ -52,10 +54,7 @@ export function SiteFooter() {
                 </span>
               </span>
             </Link>
-            <p className="mt-5 max-w-sm text-sm leading-6 text-slate-400">
-              Turning everyday grocery trips into supervised K–2 reading and math practice,
-              connecting classrooms, families, and neighborhood stores.
-            </p>
+            <FooterDescription />
             <ul className="mt-6 flex flex-wrap gap-2 text-xs font-semibold text-slate-300">
               <li className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
@@ -72,7 +71,7 @@ export function SiteFooter() {
             </ul>
           </div>
 
-          <div className="md:col-span-3">
+          <div className="md:col-span-3 md:col-start-7">
             <FooterColumn title="Portals" links={portalLinks} />
           </div>
           <div className="md:col-span-2">
@@ -83,10 +82,13 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12">
+          <FooterContact />
+        </div>
+
+        <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} <BrandName /> &amp; <BrandOrganization />. All rights
-            reserved.
+            © {new Date().getFullYear()} <BrandName /> &amp; <BrandOrganization /> · All rights reserved.
           </p>
           <p>Built for supervised, privacy-first early learning.</p>
         </div>

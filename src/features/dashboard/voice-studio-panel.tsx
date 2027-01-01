@@ -5,6 +5,7 @@ import {
   AlertCircle,
   AudioLines,
   Check,
+  ChevronDown,
   CheckCircle2,
   Gauge,
   KeyRound,
@@ -24,12 +25,15 @@ import {
 } from "lucide-react";
 
 import type { PortalSettings } from "@/lib/portal-settings";
+import { VoiceSetupGuide } from "./voice-setup-guide";
 import {
   CLOUD_VOICE_MODELS,
   DEFAULT_CLOUD_VOICE,
   KID_VOICES,
   RECOMMENDED_KID_VOICES,
+  VOICE_PRESETS,
   VOICE_PREVIEW_LINE,
+  VOICE_SAMPLE_LINES,
   pickCloudVoiceSettings,
   type CloudVoiceSettings,
 } from "@/lib/voice/voice-shared";
@@ -142,6 +146,16 @@ export function VoiceStudioPanel({
     };
   }, [loadStatus]);
 
+  useEffect(() => {
+    if (!generating) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [generating]);
+
   const stopAudio = () => {
     audioRef.current?.pause();
     audioRef.current = null;
@@ -191,16 +205,28 @@ export function VoiceStudioPanel({
     setDraft((d) => ({ ...d, cloudVoiceId: voice.id, cloudVoiceName: voice.name }));
 
   const save = async (next: CloudVoiceSettings = draft) => {
+    if (next.cloudVoiceEnabled && status?.subscription) {
+      // About 35 characters per line; each character costs credits.
+      const rate = CLOUD_VOICE_MODELS.find((m) => m.id === next.cloudVoiceModel)?.creditsPerChar ?? 1;
+      const needed = Math.ceil((status.coverage.total || 0) * 35 * rate);
+      const left = Math.max(0, status.subscription.characterLimit - status.subscription.characterCount);
+      if (needed > left && !window.confirm(
+        `Recording every line needs about ${fmt(needed)} credits, but only ${fmt(left)} are left this month. ` +
+          "Some lines would use the robotic iPad voice until credits reset. Save anyway?"
+      )) return;
+    }
     setSaving(true);
     try {
       await onSave(next);
-      flash(
-        "ok",
-        next.cloudVoiceEnabled
-          ? "Voice saved. Tap “Generate missing clips” so every mission uses the new voice right away."
-          : "Saved. The app will use the built-in device voice."
-      );
       await loadStatus();
+      if (next.cloudVoiceEnabled) {
+        // A new voice needs every line recorded again. Do it right away so the
+        // app never falls back to the robotic device voice mid-mission.
+        flash("ok", "Voice saved. Recording every line with the new voice…");
+        await runGeneration();
+      } else {
+        flash("ok", "Saved. The app will use the built-in device voice.");
+      }
     } catch (err) {
       flash("error", err instanceof Error ? err.message : "Could not save voice settings.");
     } finally {
@@ -213,6 +239,10 @@ export function VoiceStudioPanel({
       flash("error", "Save your voice changes first, then generate clips.");
       return;
     }
+    await runGeneration();
+  };
+
+  async function runGeneration() {
     stopGenRef.current = false;
     setGenerating(true);
     let generatedTotal = 0;
@@ -233,7 +263,7 @@ export function VoiceStudioPanel({
       setGenerating(false);
       void loadStatus();
     }
-  };
+  }
 
   const cleanup = async () => {
     if (!window.confirm("Delete stored clips from previous voices? The active voice is kept.")) return;
@@ -298,11 +328,18 @@ export function VoiceStudioPanel({
   const slider = (
     label: string,
     hint: [string, string],
-    key: "cloudVoiceSpeed" | "cloudVoiceStability" | "cloudVoiceSimilarity" | "cloudVoiceStyle",
+    key:
+      | "cloudVoiceSpeed"
+      | "cloudVoiceStability"
+      | "cloudVoiceSimilarity"
+      | "cloudVoiceStyle"
+      | "cloudVoiceSoundPause"
+      | "cloudVoiceSentencePause",
     min: number,
     max: number,
     step: number,
-    display: (v: number) => string
+    display: (v: number) => string,
+    help?: string
   ) => (
     <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
       <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
@@ -322,8 +359,31 @@ export function VoiceStudioPanel({
         <span>{hint[0]}</span>
         <span>{hint[1]}</span>
       </div>
+      {help && <p className="mt-2 text-[11px] leading-4 text-slate-500">{help}</p>}
     </div>
   );
+
+  const tuningKeys = [
+    "cloudVoiceSpeed",
+    "cloudVoiceStability",
+    "cloudVoiceSimilarity",
+    "cloudVoiceStyle",
+    "cloudVoiceSpeakerBoost",
+    "cloudVoiceSoundPause",
+    "cloudVoiceSentencePause",
+  ] as const;
+  const activePreset = VOICE_PRESETS.find((preset) =>
+    tuningKeys.every((k) =>
+      typeof preset.tuning[k] === "number"
+        ? Math.abs((preset.tuning[k] as number) - (draft[k] as number)) < 0.005
+        : preset.tuning[k] === draft[k]
+    )
+  );
+  const isRecommended =
+    draft.cloudVoiceId === DEFAULT_CLOUD_VOICE.cloudVoiceId &&
+    draft.cloudVoiceModel === DEFAULT_CLOUD_VOICE.cloudVoiceModel &&
+    activePreset?.id === VOICE_PRESETS[0].id;
+  const missingLines = Math.max(0, (status?.coverage.total ?? 0) - (status?.coverage.ready ?? 0));
 
   if (loading && !status) {
     return (
@@ -358,6 +418,63 @@ export function VoiceStudioPanel({
           <button type="button" onClick={() => void loadStatus()} className="underline">
             Retry
           </button>
+        </div>
+      )}
+
+      <VoiceSetupGuide />
+
+      {/* Plain-language status: is the app ready? */}
+      {status?.configured && (
+        <div
+          id="vs-status"
+          className={`scroll-mt-24 flex flex-col gap-3 rounded-2xl border p-4 transition-shadow sm:flex-row sm:items-center sm:justify-between ${
+            !saved.cloudVoiceEnabled || (missingLines > 0 && !generating)
+              ? "border-amber-200 bg-amber-50"
+              : generating
+                ? "border-violet-200 bg-violet-50"
+                : "border-emerald-200 bg-emerald-50"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            {generating ? (
+              <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-violet-600" />
+            ) : !saved.cloudVoiceEnabled || missingLines > 0 ? (
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            ) : (
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+            )}
+            <div>
+              <p className="text-sm font-bold text-[#0F1F38]">
+                {!saved.cloudVoiceEnabled
+                  ? "The natural voice is turned off"
+                  : generating
+                    ? `Recording lines with ${saved.cloudVoiceName}… ${fmt(coverage?.ready ?? 0)} of ${fmt(coverage?.total ?? 0)}`
+                    : missingLines > 0
+                      ? `${fmt(missingLines)} lines are not recorded yet`
+                      : `All set: the app speaks every line with ${saved.cloudVoiceName}`}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {!saved.cloudVoiceEnabled
+                  ? "Students hear the iPad's built-in voice. Turn the natural voice on below."
+                  : generating
+                    ? "Please keep this page open until it finishes. It usually takes a few minutes."
+                    : missingLines > 0
+                      ? "Students hear the robotic iPad voice for those lines until they are recorded."
+                      : "New missions are recorded automatically when they are published or assigned."}
+              </p>
+            </div>
+          </div>
+          {saved.cloudVoiceEnabled && missingLines > 0 && !generating && (
+            <button
+              type="button"
+              disabled={dirty}
+              title={dirty ? "Save or discard your voice changes first." : undefined}
+              onClick={() => void generateAll()}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-violet-700 disabled:opacity-50 sm:self-auto"
+            >
+              <WandSparkles className="h-4 w-4" /> Record missing lines
+            </button>
+          )}
         </div>
       )}
 
@@ -429,7 +546,10 @@ export function VoiceStudioPanel({
             </p>
           )}
 
-          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <label
+            id="vs-enable"
+            className="flex scroll-mt-24 cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition-shadow"
+          >
             <div>
               <p className="text-sm font-bold text-[#0F1F38]">Use the ElevenLabs voice in the app</p>
               <p className="text-xs text-slate-500">
@@ -496,7 +616,7 @@ export function VoiceStudioPanel({
       </div>
 
       {/* Voice picker */}
-      <section className={`${card} space-y-4`}>
+      <section id="vs-voice" className={`${card} scroll-mt-24 space-y-4 transition-shadow`}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-[#0F1F38]">
@@ -728,70 +848,184 @@ export function VoiceStudioPanel({
       </section>
 
       {/* Fine-tune + test */}
-      <section className={`${card} space-y-5`}>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="flex items-center gap-2 text-base font-bold text-[#0F1F38]">
-            <SlidersHorizontal className="h-4 w-4 text-violet-600" /> Fine-tune for young learners
-          </h3>
+      <section id="vs-style" className={`${card} scroll-mt-24 space-y-5 transition-shadow`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-bold text-[#0F1F38]">
+              <SlidersHorizontal className="h-4 w-4 text-violet-600" /> How the voice speaks
+            </h3>
+            <p className="mt-1 text-[13px] text-slate-500">
+              Pick a style, listen with the test below, then press <span className="font-semibold">Save voice</span>.
+              You can always go back to the recommended setup.
+            </p>
+          </div>
           <button
             type="button"
-            onClick={() =>
-              setDraft((d) => ({
-                ...DEFAULT_CLOUD_VOICE,
-                cloudVoiceEnabled: d.cloudVoiceEnabled,
-                cloudVoiceId: d.cloudVoiceId,
-                cloudVoiceName: d.cloudVoiceName,
-              }))
-            }
-            className="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            disabled={isRecommended}
+            onClick={() => setDraft((d) => ({ ...DEFAULT_CLOUD_VOICE, cloudVoiceEnabled: d.cloudVoiceEnabled }))}
+            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Kid-friendly defaults
+            <RotateCcw className="h-3.5 w-3.5" />
+            {isRecommended ? "Using the recommended setup" : `Use recommended setup (${DEFAULT_CLOUD_VOICE.cloudVoiceName}, clear & slow)`}
           </button>
         </div>
 
         <div>
-          <label className="text-[13px] font-semibold text-slate-700">Voice model</label>
-          <div className="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {CLOUD_VOICE_MODELS.map((m) => (
+          <p className="text-[13px] font-semibold text-slate-700">Speaking style</p>
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {VOICE_PRESETS.map((preset, i) => {
+              const selected = activePreset?.id === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => setDraft((d) => ({ ...d, ...preset.tuning }))}
+                  className={`rounded-xl border p-3 text-left transition ${
+                    selected ? "border-violet-500 bg-violet-50/60 ring-1 ring-violet-500/30" : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[13px] font-bold text-[#0F1F38]">{preset.name}</p>
+                    {i === 0 && (
+                      <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200">
+                        Recommended
+                      </span>
+                    )}
+                    {selected && <Check className="ml-auto h-3.5 w-3.5 text-violet-600" />}
+                  </div>
+                  <p className="mt-0.5 text-[11px] leading-4 text-slate-500">{preset.note}</p>
+                </button>
+              );
+            })}
+          </div>
+          {!activePreset && <p className="mt-1.5 text-[11px] text-slate-500">Custom settings. Pick a style to start over.</p>}
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          {slider(
+            "Speaking speed",
+            ["Slower", "Faster"],
+            "cloudVoiceSpeed",
+            0.7,
+            1.2,
+            0.01,
+            (v) => (v <= 0.705 ? "Slowest" : `${v.toFixed(2)}x`),
+            "For phonics, keep this at the slow end so children hear every sound."
+          )}
+          {slider(
+            "Pause around letter sounds",
+            ["None", "Long"],
+            "cloudVoiceSoundPause",
+            0,
+            1,
+            0.05,
+            (v) => (v < 0.05 ? "Off" : `${v.toFixed(2)} sec`),
+            "Silence before and after sounds like “buh”, “kuh” or “sss”, so each sound stands out."
+          )}
+          {slider(
+            "Pause between sentences",
+            ["None", "Long"],
+            "cloudVoiceSentencePause",
+            0,
+            1,
+            0.05,
+            (v) => (v < 0.05 ? "Off" : `${v.toFixed(2)} sec`),
+            "A short breath between sentences gives young listeners time to follow."
+          )}
+        </div>
+
+        <details className="group rounded-xl border border-slate-200">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-[13px] font-semibold text-slate-700">
+            <span>Advanced settings (optional)</span>
+            <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+          </summary>
+          <div className="space-y-4 border-t border-slate-100 p-4">
+            <div>
+              <label className="text-[13px] font-semibold text-slate-700">Voice model</label>
+              <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+                {CLOUD_VOICE_MODELS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => update("cloudVoiceModel", m.id)}
+                    className={`rounded-xl border p-3 text-left transition ${
+                      draft.cloudVoiceModel === m.id
+                        ? "border-violet-500 bg-violet-50/60 ring-1 ring-violet-500/30"
+                        : "border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <p className="text-[13px] font-bold text-[#0F1F38]">{m.name}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">{m.note}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              {slider(
+                "Steadiness",
+                ["More expressive", "Steadier"],
+                "cloudVoiceStability",
+                0,
+                1,
+                0.01,
+                (v) => `${Math.round(v * 100)}%`,
+                "Steadier keeps every line sounding the same. Lower adds feeling but can vary."
+              )}
+              {slider(
+                "Voice likeness",
+                ["Softer", "Closer to voice"],
+                "cloudVoiceSimilarity",
+                0,
+                1,
+                0.01,
+                (v) => `${Math.round(v * 100)}%`,
+                "How closely it copies the chosen voice. Around 80% sounds clearest."
+              )}
+              {slider(
+                "Expression",
+                ["Neutral", "Playful"],
+                "cloudVoiceStyle",
+                0,
+                1,
+                0.01,
+                (v) => `${Math.round(v * 100)}%`,
+                "More playful sounds fun but can make sounds less clear. Keep low for phonics."
+              )}
+            </div>
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <span>
+                <span className="block text-sm font-bold text-[#0F1F38]">Speaker boost</span>
+                <span className="block text-xs text-slate-500">Crisper voice on iPad speakers. Leave on.</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={draft.cloudVoiceSpeakerBoost}
+                onChange={(e) => update("cloudVoiceSpeakerBoost", e.target.checked)}
+                className="h-5 w-5 rounded border-slate-300 accent-violet-600"
+              />
+            </label>
+          </div>
+        </details>
+
+        <div id="vs-test" className="scroll-mt-24 rounded-xl border border-violet-200 bg-violet-50/40 p-4 transition-shadow">
+          <label className="text-[13px] font-semibold text-slate-700">Hear it before saving</label>
+          <p className="mt-0.5 text-[11px] text-slate-500">Tap a lesson moment, or type your own line.</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {VOICE_SAMPLE_LINES.map((line) => (
               <button
-                key={m.id}
+                key={line.label}
                 type="button"
-                onClick={() => update("cloudVoiceModel", m.id)}
-                className={`rounded-xl border p-3 text-left transition ${
-                  draft.cloudVoiceModel === m.id
-                    ? "border-violet-500 bg-violet-50/60 ring-1 ring-violet-500/30"
-                    : "border-slate-200 hover:border-slate-300"
+                onClick={() => setTestText(line.text)}
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                  testText === line.text
+                    ? "border-violet-500 bg-white text-violet-700"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-violet-300"
                 }`}
               >
-                <p className="text-[13px] font-bold text-[#0F1F38]">{m.name}</p>
-                <p className="mt-0.5 text-[11px] text-slate-500">{m.note}</p>
+                {line.label}
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {slider("Speaking speed", ["Slower", "Faster"], "cloudVoiceSpeed", 0.7, 1.2, 0.01, (v) => `${v.toFixed(2)}x`)}
-          {slider("Stability", ["More expressive", "Steadier"], "cloudVoiceStability", 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`)}
-          {slider("Clarity", ["Softer", "Closer to voice"], "cloudVoiceSimilarity", 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`)}
-          {slider("Warmth & style", ["Neutral", "Playful"], "cloudVoiceStyle", 0, 1, 0.01, (v) => `${Math.round(v * 100)}%`)}
-        </div>
-
-        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-          <span>
-            <span className="block text-sm font-bold text-[#0F1F38]">Speaker boost</span>
-            <span className="block text-xs text-slate-500">Crisper voice on iPad speakers.</span>
-          </span>
-          <input
-            type="checkbox"
-            checked={draft.cloudVoiceSpeakerBoost}
-            onChange={(e) => update("cloudVoiceSpeakerBoost", e.target.checked)}
-            className="h-5 w-5 rounded border-slate-300 accent-violet-600"
-          />
-        </label>
-
-        <div className="rounded-xl border border-violet-200 bg-violet-50/40 p-4">
-          <label className="text-[13px] font-semibold text-slate-700">Hear it before saving</label>
           <textarea
             value={testText}
             maxLength={250}
@@ -821,9 +1055,14 @@ export function VoiceStudioPanel({
           </div>
         </div>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          id="vs-save"
+          className="flex scroll-mt-24 flex-col-reverse gap-3 rounded-xl border-t border-slate-100 pt-4 transition-shadow sm:flex-row sm:items-center sm:justify-between"
+        >
           <p className="text-xs text-slate-500">
-            {dirty ? "You have unsaved voice changes." : "Voice settings are saved and live in the app."}
+            {dirty
+              ? `Unsaved changes. Saving records all ${fmt(status?.coverage.total ?? 0)} lines again with these settings (a few minutes).`
+              : "Voice settings are saved and live in the app."}
           </p>
           <div className="flex gap-2">
             {dirty && (

@@ -11,6 +11,7 @@ import { SectionView } from "@/features/dashboard/section-view";
 import { AdminSectionView } from "@/features/dashboard/admin-section-view";
 import { AdminManagementView } from "@/features/dashboard/admin-management-view";
 import { AdminReportsView } from "@/features/dashboard/admin-reports-view";
+import { loadActivityResultsFor } from "@/lib/activity-results";
 import { AdminSettingsView } from "@/features/dashboard/admin-settings-view";
 import { PushNotificationsView } from "@/features/dashboard/push-notifications-view";
 import { StoreCheckinView } from "@/features/dashboard/store-checkin-view";
@@ -749,8 +750,10 @@ export default async function PortalPage({
       });
 
       if (currentSlug === "reports") {
+        const activityResults = await loadActivityResultsFor(supabase, {});
         content = (
           <AdminReportsView
+            activityResults={activityResults}
             schools={schools ?? []}
             classes={enrichedClasses}
             students={enrichedStudents}
@@ -1014,9 +1017,19 @@ export default async function PortalPage({
       // Strictly scope parent portal data to this parent's own linked children
       const { data: parentLinks } = await supabase
         .from("parent_student_relationships")
-        .select("student_id")
+        .select("student_id,student:students(class_id)")
         .eq("parent_user_id", access.profile.id);
       const linkedStudentIds = (parentLinks ?? []).map((l) => l.student_id);
+      const linkedClassIdList = [
+        ...new Set(
+          (parentLinks ?? [])
+            .map((l) => {
+              const st = (l as { student?: { class_id?: string | null } | { class_id?: string | null }[] | null }).student;
+              return (Array.isArray(st) ? st[0]?.class_id : st?.class_id) ?? null;
+            })
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ];
 
       const [
         { data: students },
@@ -1041,6 +1054,7 @@ export default async function PortalPage({
               .select(
                 "id,status,available_at,due_at,class_id,mission:missions(id,title,description,estimated_minutes),class:classes(id,name,grade_level)",
               )
+              .in("class_id", linkedClassIdList.length ? linkedClassIdList : ["00000000-0000-0000-0000-000000000000"])
               .order("created_at", { ascending: false }),
             supabase
               .from("mission_attempts")
@@ -1059,14 +1073,18 @@ export default async function PortalPage({
               .order("recorded_at", { ascending: false }),
             supabase
               .from("reward_goals")
-              .select("id,class_id,title,current_stars,target_stars,status"),
+              .select("id,class_id,title,current_stars,target_stars,status")
+              .in("class_id", linkedClassIdList.length ? linkedClassIdList : ["00000000-0000-0000-0000-000000000000"]),
             supabase.from("classes").select("id,name,school_id,grade_level"),
             supabase.from("schools").select("id,name"),
             supabase
               .from("question_attempts")
-              .select("id,student_id,prompt,answer_given,is_correct,answered_at")
+              .select("id,student_id,mission_id,question_id,prompt,choice,is_correct,created_at")
               .in("student_id", linkedStudentIds)
-              .order("answered_at", { ascending: false })
+              .not("choice", "like", "budget|%")
+              .not("choice", "like", "sight|%")
+              .neq("choice", "done")
+              .order("created_at", { ascending: false })
               .limit(20),
           ])
         : [
@@ -1079,6 +1097,34 @@ export default async function PortalPage({
             { data: [] },
             { data: [] },
           ];
+
+      // Question text is not stored on attempt rows: look it up (lesson text only).
+      const attemptQuestionIds = [...new Set(((attemptsLog as Row[] | null) ?? []).map((q) => String(q.question_id)))].filter(
+        (id) => /^[0-9a-f-]{36}$/i.test(id)
+      );
+      const [{ data: questionTexts }, childActivityResults, signedRecordingUrls] = await Promise.all([
+        attemptQuestionIds.length
+          ? createAdminClient().from("mission_questions").select("id,prompt_text").in("id", attemptQuestionIds)
+          : Promise.resolve({ data: [] as { id: string; prompt_text: string | null }[] }),
+        linkedStudentIds.length
+          ? loadActivityResultsFor(supabase, { studentIds: linkedStudentIds })
+          : Promise.resolve(undefined),
+        (async () => {
+          const paths = (recordings ?? []).map((r) => r.storage_path).filter((p): p is string => Boolean(p));
+          if (!paths.length) return new Map<string, string>();
+          try {
+            const { data } = await supabase.storage.from("reading-recordings").createSignedUrls(paths, 3600);
+            return new Map((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [String(d.path), String(d.signedUrl)]));
+          } catch {
+            return new Map<string, string>();
+          }
+        })(),
+      ]);
+      const promptById = new Map((questionTexts ?? []).map((q) => [String(q.id), String(q.prompt_text ?? "")]));
+      const answerLog = ((attemptsLog as Row[] | null) ?? []).map((q) => ({
+        ...q,
+        prompt: q.prompt || promptById.get(String(q.question_id)) || "Mission question",
+      }));
 
       const teacherStudents: Row[] = (students as Row[] | null) ?? [];
       const linkedClassIds = new Set(teacherStudents.map((st) => st.class_id).filter(Boolean));
@@ -1101,23 +1147,10 @@ export default async function PortalPage({
       });
 
       // Generate signed URLs for recordings if available
-      const recordingsWithUrls = await Promise.all(
-        (recordings ?? []).map(async (rec) => {
-          let playbackUrl: string | null = null;
-          if (rec.storage_path) {
-            try {
-              const { data } = await supabase.storage
-                .from("reading-recordings")
-                .createSignedUrl(rec.storage_path, 3600);
-              playbackUrl = data?.signedUrl || null;
-            } catch (_) {}
-          }
-          if (!playbackUrl) {
-            playbackUrl = "/sample-reading-recording.wav";
-          }
-          return { ...rec, playback_url: playbackUrl };
-        }),
-      );
+      const recordingsWithUrls = (recordings ?? []).map((rec) => ({
+        ...rec,
+        playback_url: (rec.storage_path && signedRecordingUrls.get(rec.storage_path)) || "/sample-reading-recording.wav",
+      }));
 
       content = (
         <ParentPortalView
@@ -1130,7 +1163,8 @@ export default async function PortalPage({
           attempts={attempts ?? []}
           recordings={recordingsWithUrls}
           rewardGoals={scopedRewardGoals}
-          questionAttempts={attemptsLog ?? []}
+          questionAttempts={answerLog}
+          activityResults={childActivityResults}
         />
       );
     } else {

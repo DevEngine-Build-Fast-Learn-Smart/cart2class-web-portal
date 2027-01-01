@@ -31,7 +31,10 @@ export function voiceKeyFor(v: CloudVoiceSettings): string {
     v.cloudVoiceStyle.toFixed(2),
     v.cloudVoiceSpeed.toFixed(2),
     v.cloudVoiceSpeakerBoost ? "1" : "0",
-    "v1",
+    v.cloudVoiceSoundPause.toFixed(2),
+    v.cloudVoiceSentencePause.toFixed(2),
+    // Bump when prepareSpeechText changes, so every clip is re-recorded.
+    "v3",
   ].join("|");
   return crypto.createHash("sha256").update(raw).digest("hex").slice(0, 12);
 }
@@ -212,10 +215,17 @@ export async function loadMissionNarration(
 ): Promise<MissionNarrationInput | null> {
   const { data: mission } = await admin
     .from("missions")
-    .select("id,title,stars")
+    .select("id,title,stars,opens_at")
     .eq("id", missionId)
     .maybeSingle();
   if (!mission) return null;
+  // The app shows "opens on M/D" from each class assignment's start time.
+  const { data: upcoming } = await admin
+    .from("mission_assignments")
+    .select("available_at")
+    .eq("mission_id", missionId)
+    .gt("available_at", new Date().toISOString())
+    .limit(50);
   const [{ data: version }, { data: products }] = await Promise.all([
     admin
       .from("mission_versions")
@@ -238,20 +248,42 @@ export async function loadMissionNarration(
   const { data: questions } = stageIds.length
     ? await admin
         .from("mission_questions")
-        .select("stage_id,question_order,prompt_text,spoken_prompt,hint_text,answer_config")
+        .select("stage_id,question_order,prompt_text,spoken_prompt,hint_text,answer_config,question_kind")
         .in("stage_id", stageIds)
         .order("question_order")
     : { data: [] as Record<string, unknown>[] };
   const keyOf = new Map((stages ?? []).map((s) => [s.id, s.stage_key]));
   const sounds: MissionNarrationInput["sounds"] = [];
   const math: MissionNarrationInput["math"] = [];
+  const budgets: NonNullable<MissionNarrationInput["budgets"]> = [];
+  let sightWords: MissionNarrationInput["sightWords"] = null;
   for (const q of (questions ?? []) as Array<{
     stage_id: string;
     prompt_text: string | null;
     spoken_prompt: string | null;
     hint_text: string | null;
-    answer_config: { options?: unknown } | null;
+    question_kind?: string | null;
+    answer_config: {
+      options?: unknown;
+      budgetCents?: number;
+      items?: { name?: string; priceCents?: number }[];
+      words?: string[];
+      sentences?: { text?: string }[];
+    } | null;
   }>) {
+    if (q.question_kind === "budget" && q.answer_config) {
+      budgets.push({
+        budgetCents: Number(q.answer_config.budgetCents ?? 0),
+        items: (q.answer_config.items ?? []).map((i) => ({ name: String(i?.name ?? ""), priceCents: Number(i?.priceCents ?? 0) })),
+      });
+    }
+    if (q.question_kind === "sight_words" && q.answer_config) {
+      sightWords = {
+        words: (q.answer_config.words ?? []).map(String),
+        sentences: (q.answer_config.sentences ?? []).map((s) => ({ text: String(s?.text ?? "") })),
+      };
+      continue;
+    }
     const options = Array.isArray(q.answer_config?.options) ? q.answer_config!.options!.map(String) : [];
     const prompt = q.prompt_text ?? "";
     const spoken = q.spoken_prompt ?? prompt;
@@ -265,9 +297,12 @@ export async function loadMissionNarration(
   return {
     title: String(mission.title ?? ""),
     stars: Number(mission.stars ?? 0),
+    opensAt: [mission.opens_at, ...(upcoming ?? []).map((a) => a.available_at)].map((v) => (v ? String(v) : null)),
     products: (products ?? []).map((p) => ({ name: String(p.name ?? "") })),
     sounds,
     math,
+    budgets,
+    sightWords,
   };
 }
 

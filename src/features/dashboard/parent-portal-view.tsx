@@ -1,5 +1,8 @@
 "use client";
 
+import { LearningActivitiesReport } from "@/features/missions/activity-results";
+import { EMPTY_ACTIVITY_RESULTS, type ActivityResults } from "@/lib/activity-results";
+
 import { useState } from "react";
 import {
   UsersRound,
@@ -40,7 +43,8 @@ export function ParentPortalView({
   attempts,
   recordings,
   rewardGoals,
-  questionAttempts = []
+  questionAttempts = [],
+  activityResults = EMPTY_ACTIVITY_RESULTS
 }: {
   slug: "children" | "progress" | "recordings" | "leaderboard";
   students: Row[];
@@ -49,6 +53,7 @@ export function ParentPortalView({
   recordings: Row[];
   rewardGoals: Row[];
   questionAttempts?: Row[];
+  activityResults?: ActivityResults;
 }) {
   const [showLinkForm, setShowLinkForm] = useState(false);
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
@@ -232,6 +237,20 @@ export function ParentPortalView({
             )}
           </section>
 
+          {/* Money Matters & Sight Word Market results */}
+          {(() => {
+            const mine: ActivityResults = {
+              budget: activityResults.budget.filter((r) => r.studentId === selectedChild.id),
+              sight: activityResults.sight.filter((r) => r.studentId === selectedChild.id),
+              words: [],
+            };
+            return mine.budget.length || mine.sight.length ? (
+              <section className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+                <LearningActivitiesReport data={mine} showStudent={false} title="Money & sight word activities" />
+              </section>
+            ) : null;
+          })()}
+
           {/* Question Activity Log */}
           {childQuestionAttempts.length > 0 && (
             <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
@@ -254,7 +273,7 @@ export function ParentPortalView({
                     {childQuestionAttempts.map((q) => (
                       <tr key={q.id} className="hover:bg-slate-50/70">
                         <td className="truncate px-4 py-2.5 font-semibold text-[#0F1F38]">{q.prompt}</td>
-                        <td className="truncate px-3 py-2.5 text-slate-600">{q.answer_given}</td>
+                        <td className="truncate px-3 py-2.5 text-slate-600">{q.choice}</td>
                         <td className="px-3 py-2.5">
                           {q.is_correct ? (
                             <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
@@ -267,7 +286,7 @@ export function ParentPortalView({
                           )}
                         </td>
                         <td className="px-4 py-2.5 text-right text-slate-400">
-                          {new Date(q.answered_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          {new Date(q.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </td>
                       </tr>
                     ))}
