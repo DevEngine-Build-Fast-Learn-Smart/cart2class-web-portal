@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerPortalSettings } from "@/lib/portal-settings-server";
 import { elevenLabsKey, synthesizeSpeech } from "./elevenlabs";
 import { appPhrases, missionPhrases, type MissionNarrationInput } from "./narration-phrases";
+import { DEMO_MISSION_PHRASES } from "./demo-mission-phrases";
 import { normalizeNarration, pickCloudVoiceSettings, type CloudVoiceSettings } from "./voice-shared";
 
 /**
@@ -318,7 +319,7 @@ export async function allNarrationTexts(admin = createAdminClient()): Promise<st
     .select("id")
     .eq("status", "published")
     .in("sharing_status", ["approved", "featured"]);
-  const texts = [...appPhrases()];
+  const texts = [...appPhrases(), ...DEMO_MISSION_PHRASES];
   for (const m of missions ?? []) {
     texts.push(...(await missionNarrationTexts(m.id, admin)));
   }
